@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pet Word Maze — ESL Pet Sentences Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Kid-friendly rounded fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================
+       BASE & IPAD TOUCH OPTIMIZATION
+       ========================================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Fredoka', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #e0f2fe 0%, #dcfce7 100%);
+    }
+
+    /* =========================================================
+       ANIMATIONS
+       ========================================================= */
+    @keyframes petBounce {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-4px) scale(1.04); }
+    }
+
+    @keyframes tileWobble {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px) rotate(-2deg); }
+      40% { transform: translateX(6px) rotate(2deg); }
+      60% { transform: translateX(-4px) rotate(-1deg); }
+      80% { transform: translateX(4px) rotate(1deg); }
+    }
+
+    @keyframes tilePop {
+      0% { transform: scale(0.86); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes hintPulse {
+      0%, 100% {
+        box-shadow: 0 4px 0 #d97706, 0 0 0 0 rgba(251, 191, 36, 0.9);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 4px 0 #d97706, 0 0 0 10px rgba(251, 191, 36, 0);
+        transform: scale(1.05);
+      }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(260px) rotate(540deg); opacity: 0; }
+    }
+
+    @keyframes heartBurst {
+      0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(1.3); opacity: 0; }
+    }
+
+    .animate-pet-bounce { animation: petBounce 1.8s ease-in-out infinite; }
+    .animate-wobble { animation: tileWobble 0.4s ease-in-out; }
+    .animate-tile-pop { animation: tilePop 0.25s ease-out; }
+    .animate-hint { animation: hintPulse 1.1s ease-in-out infinite; }
+    .animate-pop-in { animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* =========================================================
+       SQUARE MAZE BOARD & TILE STYLING
+       ========================================================= */
+    .maze-frame {
+      /* Keeps the maze strictly square and responsive to both width and height */
+      width: min(88vw, 50dvh, 460px);
+      height: min(88vw, 50dvh, 460px);
+      background: linear-gradient(145deg, #bbf7d0 0%, #86efac 100%);
+      border: 5px solid #15803d;
+      box-shadow: 0 10px 0 #166534, 0 16px 32px rgba(21, 128, 61, 0.22);
+    }
+
+    @media (min-height: 760px) {
+      .maze-frame {
+        width: min(88vw, 54dvh, 500px);
+        height: min(88vw, 54dvh, 500px);
+      }
+    }
+
+    .maze-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      font-weight: 800;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .maze-tile:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    /* Default unvisited word square */
+    .tile-default {
+      background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
+      border: 3px solid #cbd5e1;
+      box-shadow: 0 4px 0 #94a3b8;
+      color: #334155;
+    }
+
+    /* Reachable orthogonal neighbor highlight (Easy mode) */
+    .tile-neighbor {
+      background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+      border: 3px solid #38bdf8;
+      box-shadow: 0 4px 0 #0284c7;
+      color: #0c4a6e;
+    }
+
+    /* Visited correct path square */
+    .tile-visited {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border: 3px solid #b45309;
+      box-shadow: 0 4px 0 #92400e;
+      color: #ffffff;
+      text-shadow: 0 1.5px 0 rgba(120, 53, 15, 0.55);
+    }
+
+    /* Current square where the pet is standing */
+    .tile-current {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border: 3px solid #14532d;
+      box-shadow: 0 4px 0 #14532d, 0 0 16px rgba(74, 222, 128, 0.85);
+      color: #ffffff;
+      text-shadow: 0 1.5px 0 rgba(20, 83, 45, 0.65);
+    }
+
+    /* Start square */
+    .tile-start {
+      background: linear-gradient(180deg, #a7f3d0 0%, #34d399 100%);
+      border: 3px solid #047857;
+      box-shadow: 0 4px 0 #065f46;
+      color: #064e3b;
+    }
+
+    /* End / Finish square */
+    .tile-end {
+      background: linear-gradient(180deg, #fecdd3 0%, #fb7185 100%);
+      border: 3px solid #be123c;
+      box-shadow: 0 4px 0 #9f1239;
+      color: #ffffff;
+    }
+
+    .tile-end-ready {
+      background: linear-gradient(180deg, #fde047 0%, #fb7185 100%);
+      border: 3px solid #be123c;
+      box-shadow: 0 4px 0 #9f1239, 0 0 22px rgba(251, 113, 133, 0.9);
+      animation: hintPulse 1s ease-in-out infinite;
+    }
+
+    /* Wrong square flash */
+    .tile-wrong {
+      background: linear-gradient(180deg, #fecaca 0%, #f87171 100%) !important;
+      border-color: #b91c1c !important;
+      box-shadow: 0 4px 0 #991b1b !important;
+      color: #ffffff !important;
+    }
+
+    /* Active speaking indicator pill */
+    .speaking-pill-active {
+      background: #fef08a !important;
+      border-color: #eab308 !important;
+      color: #854d0e !important;
+      transform: scale(1.07);
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.45);
+    }
+
+    /* Tactile chunky 3D buttons */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      border: 3px solid #0369a1;
+      box-shadow: 0 4px 0 #075985;
+      color: white;
+    }
+    .btn-blue:active:not(:disabled) { box-shadow: 0 1px 0 #075985; }
+
+    .btn-teal {
+      background: linear-gradient(180deg, #2dd4bf 0%, #0d9488 100%);
+      border: 3px solid #0f766e;
+      box-shadow: 0 4px 0 #115e59;
+      color: white;
+    }
+    .btn-teal:active:not(:disabled) { box-shadow: 0 1px 0 #115e59; }
+
+    .btn-green {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border: 3px solid #15803d;
+      box-shadow: 0 4px 0 #166534;
+      color: white;
+    }
+    .btn-green:active:not(:disabled) { box-shadow: 0 1px 0 #166534; }
+
+    .btn-amber {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      border: 3px solid #b45309;
+      box-shadow: 0 4px 0 #92400e;
+      color: white;
+    }
+    .btn-amber:active:not(:disabled) { box-shadow: 0 1px 0 #92400e; }
+
+    .btn-rose {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      border: 3px solid #be123c;
+      box-shadow: 0 4px 0 #9f1239;
+      color: white;
+    }
+    .btn-rose:active:not(:disabled) { box-shadow: 0 1px 0 #9f1239; }
+  </style>
+</head>
+<body class="flex flex-col w-full h-full select-none">
+
+  <!-- =========================================================
+       TOP HUD BAR (Menu, 10-Star Progress, Round Counter, Mute)
+       ========================================================= -->
+  <header class="w-full px-3 sm:px-5 py-2 bg-white/90 backdrop-blur-md border-b-4 border-emerald-200 flex items-center justify-between gap-2 z-20 shrink-0 shadow-sm">
+    <div class="flex items-center gap-2">
+      <button id="btn-home" aria-label="Menu" class="btn-3d bg-sky-100 hover:bg-sky-200 border-2 border-sky-300 text-sky-800 rounded-2xl px-3 py-1.5 font-bold text-sm sm:text-base flex items-center gap-1.5 min-h-[42px]">
+        <span>🏠</span>
+        <span class="hidden sm:inline">Menu</span>
+      </button>
+      <div class="hidden md:flex flex-col leading-tight">
+        <span class="text-emerald-900 font-bold text-lg tracking-tight">Pet Word Maze</span>
+      </div>
+    </div>
+
+    <!-- Star Progress Bar -->
+    <div class="flex items-center gap-1 sm:gap-1.5 bg-emerald-50 border-2 border-emerald-200 rounded-full px-3 py-1 overflow-x-auto max-w-[58vw]" id="star-bar" aria-label="Progress">
+      <!-- Stars injected by JS -->
+    </div>
+
+    <!-- Round Label & Mute -->
+    <div class="flex items-center gap-2">
+      <div class="bg-amber-100 border-2 border-amber-300 text-amber-900 font-bold rounded-2xl px-3 py-1.5 text-sm sm:text-base whitespace-nowrap">
+        <span id="round-counter">1 / 10</span>
+      </div>
+      <button id="btn-mute" aria-label="Toggle Sound" class="btn-3d bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-700 rounded-2xl w-11 h-11 flex items-center justify-center text-xl">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN WORKSPACE (Audio Controls, Sentence Trail, Square Maze)
+       ========================================================= -->
+  <main class="relative flex-1 flex flex-col items-center justify-between py-2 sm:py-3 px-3 overflow-hidden">
+
+    <!-- AUDIO, TASK BADGE & PET CUE BAR -->
+    <div class="w-full max-w-4xl flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 z-10">
+      <!-- Task Badge -->
+      <div id="type-badge" class="px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm border-2 shadow-sm flex items-center gap-1.5 bg-purple-100 border-purple-400 text-purple-900">
+        <span id="type-icon">❓</span>
+        <span id="type-label">Follow the QUESTION (?)</span>
+      </div>
+
+      <!-- Listen Button -->
+      <button id="btn-listen" class="btn-3d btn-blue rounded-2xl px-3.5 sm:px-4 py-1.5 min-h-[44px] font-bold text-sm sm:text-base flex items-center gap-1.5">
+        <span class="text-lg">🔊</span>
+        <span>Listen</span>
+      </button>
+
+      <!-- Slow Button -->
+      <button id="btn-slow" class="btn-3d btn-teal rounded-2xl px-3 sm:px-3.5 py-1.5 min-h-[44px] font-bold text-sm sm:text-base flex items-center gap-1.5">
+        <span class="text-lg">🐢</span>
+        <span>Slow</span>
+      </button>
+
+      <!-- Speaking Indicator Pills -->
+      <div class="flex items-center gap-1 bg-white/85 border-2 border-sky-200 rounded-2xl px-1.5 py-1 shadow-sm">
+        <div id="pill-speaking-q" class="px-2 py-0.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold text-xs transition-all duration-200 flex items-center gap-1">
+          <span>🗣️</span>
+          <span>Q</span>
+        </div>
+        <div id="pill-speaking-a" class="px-2 py-0.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold text-xs transition-all duration-200 flex items-center gap-1">
+          <span>💬</span>
+          <span>A</span>
+        </div>
+      </div>
+
+      <!-- Pet Cue Chip -->
+      <div id="pet-hint-chip" class="px-3 py-1.5 rounded-2xl bg-white/95 border-2 border-emerald-300 text-emerald-900 font-bold text-xs sm:text-sm shadow-sm flex items-center gap-1.5">
+        <span>🐶</span>
+        <span>dog</span>
+      </div>
+    </div>
+
+    <!-- LIVE SENTENCE TRAIL (Shows words collected so far) -->
+    <div class="w-full max-w-3xl flex flex-col items-center gap-1 my-1 z-10">
+      <div id="sentence-trail" class="w-full flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 bg-white/80 border-2 border-emerald-200 rounded-2xl shadow-sm min-h-[42px]">
+        <!-- Collected word chips injected by JS -->
+      </div>
+      <!-- Feedback Toast -->
+      <div id="feedback-banner" class="px-4 py-1 rounded-full font-bold text-xs sm:text-sm shadow-sm border-2 bg-white border-amber-300 text-amber-900 transition-all duration-200">
+        Tap the next word right beside your pet!
+      </div>
+    </div>
+
+    <!-- SQUARE MAZE BOX -->
+    <div class="relative flex items-center justify-center flex-1 w-full z-10">
+      <div id="maze-grid" class="maze-frame rounded-[28px] p-2.5 sm:p-3.5 grid gap-1.5 sm:gap-2.5" aria-label="Word Maze Grid">
+        <!-- N x N square tiles injected by JS -->
+      </div>
+      <!-- Celebration Layer -->
+      <div id="celebration-layer" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
+    </div>
+
+    <!-- BOTTOM ACTION CONTROLS -->
+    <div class="w-full max-w-md flex items-center justify-center gap-3 pt-2 pb-1 z-10 shrink-0">
+      <button id="btn-restart" class="btn-3d btn-rose rounded-2xl px-5 py-2.5 min-h-[50px] font-bold text-base sm:text-lg flex items-center gap-2 flex-1 justify-center">
+        <span>🔄</span>
+        <span>Start Over</span>
+      </button>
+
+      <button id="btn-hint" class="btn-3d btn-amber rounded-2xl px-5 py-2.5 min-h-[50px] font-bold text-base sm:text-lg flex items-center gap-2 flex-1 justify-center">
+        <span>💡</span>
+        <span>Hint</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       START / MODE SELECTOR OVERLAY (Unlocks iPad Audio on Tap)
+       ========================================================= -->
+  <div id="start-overlay" class="fixed inset-0 z-50 bg-emerald-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-[32px] border-4 border-emerald-300 shadow-2xl w-full max-w-lg p-5 sm:p-7 flex flex-col items-center text-center animate-pop-in max-h-[94dvh] overflow-y-auto">
+      <div class="text-4xl sm:text-5xl mb-1">🐶🧭👩</div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-emerald-900 tracking-tight">Pet Word Maze</h1>
+      <p class="text-slate-600 text-sm sm:text-base mt-1 mb-4 font-semibold">
+        Listen to the dialogue and guide your pet step-by-step through the right words from <strong>START</strong> to <strong>END</strong>!
+      </p>
+
+      <!-- Mode Selector -->
+      <div class="w-full text-left mb-3">
+        <label class="block text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-700 mb-1.5">1. Choose Practice Mode</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-mode="mix" class="mode-btn btn-3d rounded-2xl py-3 px-2 font-bold text-sm sm:text-base border-3 bg-sky-500 text-white border-sky-700 shadow-[0_4px_0_#0369a1]">
+            🎲 Mix All
+          </button>
+          <button data-mode="questions" class="mode-btn btn-3d rounded-2xl py-3 px-2 font-bold text-sm sm:text-base border-2 bg-sky-50 text-sky-800 border-sky-200">
+            ❓ Questions
+          </button>
+          <button data-mode="answers" class="mode-btn btn-3d rounded-2xl py-3 px-2 font-bold text-sm sm:text-base border-2 bg-sky-50 text-sky-800 border-sky-200">
+            💬 Answers
+          </button>
+        </div>
+      </div>
+
+      <!-- Difficulty Selector -->
+      <div class="w-full text-left mb-5">
+        <label class="block text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-700 mb-1.5">2. Choose Difficulty</label>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-diff="easy" class="diff-btn btn-3d rounded-2xl py-3 px-3 font-bold text-sm sm:text-base border-3 bg-emerald-500 text-white border-emerald-700 shadow-[0_4px_0_#15803d]">
+            ⭐ Easy (Step Glow)
+          </button>
+          <button data-diff="challenge" class="diff-btn btn-3d rounded-2xl py-3 px-3 font-bold text-sm sm:text-base border-2 bg-emerald-50 text-emerald-800 border-emerald-200">
+            🔥 Challenge (No Glow)
+          </button>
+        </div>
+      </div>
+
+      <!-- Start Button -->
+      <button id="btn-start-game" class="btn-3d btn-green w-full rounded-2xl py-4 font-extrabold text-xl sm:text-2xl flex items-center justify-center gap-2 min-h-[60px]">
+        <span>▶</span>
+        <span>Start Maze!</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       END-OF-GAME CELEBRATION OVERLAY
+       ========================================================= -->
+  <div id="end-overlay" class="fixed inset-0 z-50 bg-emerald-950/65 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-[32px] border-4 border-amber-300 shadow-2xl w-full max-w-xl p-6 sm:p-8 flex flex-col items-center text-center animate-pop-in max-h-[92dvh] overflow-y-auto">
+      <div class="text-5xl mb-2">🎉🏆🎉</div>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600">Amazing Maze Navigator!</h2>
+      <p class="text-slate-600 text-base sm:text-lg font-bold mt-1 mb-4">
+        You guided all 10 pets safely to their families!
+      </p>
+
+      <!-- Reunited Pets Showcase -->
+      <div id="reunited-grid" class="w-full grid grid-cols-5 gap-2 sm:gap-3 bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 mb-5">
+        <!-- Filled by JS -->
+      </div>
+
+      <button id="btn-play-again" class="btn-3d btn-green w-full max-w-xs rounded-2xl py-4 font-extrabold text-xl flex items-center justify-center gap-2 min-h-[58px]">
+        <span>🔁</span>
+        <span>Play Again</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       GAME LOGIC, INLINE SVGS, MAZE GENERATOR & AUDIO ENGINE
+       ========================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ---------------------------------------------------------
+         1. PET & FAMILY CHARACTER DATA (6 PETS + 6 FAMILY MEMBERS)
+         --------------------------------------------------------- */
+      const PETS = [
+        {
+          id: 'dog', name: 'dog', label: 'Dog', emoji: '🐶',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full">
+            <ellipse cx="26" cy="54" rx="14" ry="24" fill="#92400e" transform="rotate(14 26 54)"/>
+            <ellipse cx="94" cy="54" rx="14" ry="24" fill="#92400e" transform="rotate(-14 94 54)"/>
+            <circle cx="60" cy="64" r="36" fill="#d97706"/>
+            <ellipse cx="60" cy="76" rx="22" ry="17" fill="#fef3c7"/>
+            <circle cx="46" cy="56" r="5.5" fill="#1e293b"/><circle cx="44.5" cy="54" r="2" fill="#fff"/>
+            <circle cx="74" cy="56" r="5.5" fill="#1e293b"/><circle cx="72.5" cy="54" r="2" fill="#fff"/>
+            <ellipse cx="60" cy="68" rx="8" ry="6" fill="#1e293b"/>
+            <path d="M52 78 Q60 85 68 78" fill="none" stroke="#78350f" stroke-width="3.5" stroke-linecap="round"/>
+            <ellipse cx="60" cy="86" rx="6" ry="7" fill="#fb7185"/>
+          </svg>`
+        },
+        {
+          id: 'cat', name: 'cat', label: 'Cat', emoji: '🐱',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full">
+            <polygon points="24,52 34,18 56,40" fill="#f97316"/>
+            <polygon points="30,46 36,26 49,40" fill="#fed7aa"/>
+            <polygon points="96,52 86,18 64,40" fill="#f97316"/>
+            <polygon points="90,46 84,26 71,40" fill="#fed7aa"/>
+            <circle cx="60" cy="68" r="35" fill="#fb923c"/>
+            <circle cx="46" cy="62" r="5.5" fill="#1e293b"/><circle cx="44.5" cy="60" r="2" fill="#fff"/>
+            <circle cx="74" cy="62" r="5.5" fill="#1e293b"/><circle cx="72.5" cy="60" r="2" fill="#fff"/>
+            <polygon points="55,70 65,70 60,76" fill="#f43f5e"/>
+            <path d="M51 80 Q55 85 60 79 Q65 85 69 80" fill="none" stroke="#7c2d12" stroke-width="3" stroke-linecap="round"/>
+            <line x1="18" y1="68" x2="36" y2="71" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="18" y1="78" x2="36" y2="76" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="102" y1="68" x2="84" y2="71" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="102" y1="78" x2="84" y2="76" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>`
+        },
+        {
+          id: 'rabbit', name: 'rabbit', label: 'Rabbit', emoji: '🐰',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full">
+            <ellipse cx="44" cy="30" rx="11" ry="26" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" transform="rotate(-8 44 30)"/>
+            <ellipse cx="44" cy="32" rx="6" ry="18" fill="#fbcfe8" transform="rotate(-8 44 32)"/>
+            <ellipse cx="76" cy="30" rx="11" ry="26" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" transform="rotate(8 76 30)"/>
+            <ellipse cx="76" cy="32" rx="6" ry="18" fill="#fbcfe8" transform="rotate(8 76 32)"/>
+            <circle cx="60" cy="72" r="33" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.5"/>
+            <circle cx="47" cy="66" r="5" fill="#1e293b"/><circle cx="45.5" cy="64" r="1.8" fill="#fff"/>
+            <circle cx="73" cy="66" r="5" fill="#1e293b"/><circle cx="71.5" cy="64" r="1.8" fill="#fff"/>
+            <circle cx="38" cy="76" r="6" fill="#fbcfe8" opacity="0.7"/>
+            <circle cx="82" cy="76" r="6" fill="#fbcfe8" opacity="0.7"/>
+            <ellipse cx="60" cy="74" rx="5.5" ry="4" fill="#f472b6"/>
+            <path d="M53 82 Q60 88 67 82" fill="none" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+          </svg>`
+        },
+        {
+          id: 'bird', name: 'bird', label: 'Bird', emoji: '🐦',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full">
+            <ellipse cx="60" cy="68" rx="34" ry="30" fill="#38bdf8"/>
+            <ellipse cx="32" cy="72" rx="16" ry="11" fill="#0284c7" transform="rotate(-20 32 72)"/>
+            <ellipse cx="88" cy="72" rx="16" ry="11" fill="#0284c7" transform="rotate(20 88 72)"/>
+            <ellipse cx="60" cy="78" rx="22" ry="16" fill="#e0f2fe"/>
+            <circle cx="48" cy="56" r="5.5" fill="#1e293b"/><circle cx="46.5" cy="54" r="2" fill="#fff"/>
+            <circle cx="72" cy="56" r="5.5" fill="#1e293b"/><circle cx="70.5" cy="54" r="2" fill="#fff"/>
+            <polygon points="53,64 67,64 60,76" fill="#f59e0b"/>
+            <path d="M52 38 Q60 24 68 38" fill="#0ea5e9"/>
+          </svg>`
+        },
+        {
+          id: 'fish', name: 'fish', label: 'Fish', emoji: '🐠',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full">
+            <polygon points="26,64 8,42 8,86" fill="#fb923c"/>
+            <ellipse cx="66" cy="64" rx="38" ry="28" fill="#f97316"/>
+            <path d="M54 37 Q62 64 54 91" fill="none" stroke="#ffffff" stroke-width="7"/>
+            <path d="M74 39 Q82 64 74 89" fill="none" stroke="#ffffff" stroke-width="7"/>
+            <circle cx="86" cy="58" r="6" fill="#ffffff"/>
+            <circle cx="88" cy="58" r="3.5" fill="#1e293b"/>
+            <path d="M94 72 Q86 78 80 72" fill="none" stroke="#7c2d12" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="104" cy="40" r="4" fill="#e0f2fe" opacity="0.9"/>
+            <circle cx="110" cy="28" r="6" fill="#e0f2fe" opacity="0.8"/>
+          </svg>`
+        },
+        {
+          id: 'turtle', name: 'turtle', label: 'Turtle', emoji: '🐢',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full">
+            <ellipse cx="38" cy="88" rx="11" ry="8" fill="#4ade80"/>
+            <ellipse cx="76" cy="88" rx="11" ry="8" fill="#4ade80"/>
+            <circle cx="96" cy="66" r="16" fill="#4ade80"/>
+            <circle cx="101" cy="62" r="3.5" fill="#1e293b"/><circle cx="100" cy="61" r="1.2" fill="#fff"/>
+            <path d="M94 73 Q100 77 105 73" fill="none" stroke="#166534" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M22 76 C22 40 88 40 88 76 Z" fill="#15803d" stroke="#14532d" stroke-width="3"/>
+            <ellipse cx="55" cy="78" rx="35" ry="9" fill="#bbf7d0"/>
+            <circle cx="44" cy="60" r="7" fill="#22c55e" opacity="0.7"/>
+            <circle cx="64" cy="58" r="8" fill="#22c55e" opacity="0.7"/>
+          </svg>`
+        }
+      ];
+
+      const FAMILY_MEMBERS = [
+        { label: 'Mom',     skin: '#fde68a', hair: '#78350f', shirt: '#ec4899', glasses: false, style: 'long' },
+        { label: 'Dad',     skin: '#fcd34d', hair: '#451a03', shirt: '#3b82f6', glasses: true,  style: 'short' },
+        { label: 'Sister',  skin: '#fef3c7', hair: '#b45309', shirt: '#a855f7', glasses: false, style: 'pigtails' },
+        { label: 'Brother', skin: '#fde68a', hair: '#1e293b', shirt: '#10b981', glasses: false, style: 'spiky' },
+        { label: 'Grandma', skin: '#fef3c7', hair: '#cbd5e1', shirt: '#f43f5e', glasses: true,  style: 'bun' },
+        { label: 'Grandpa', skin: '#fde68a', hair: '#e2e8f0', shirt: '#0ea5e9', glasses: true,  style: 'short' }
+      ];
+
+      function buildFamilySVG(member) {
+        let hairBack = '';
+        let hairTop = '';
+        if (member.style === 'long') {
+          hairBack = `<rect x="26" y="34" width="68" height="54" rx="24" fill="${member.hair}"/>`;
+          hairTop = `<path d="M30 48 Q60 16 90 48 Q75 36 60 38 Q45 36 30 48 Z" fill="${member.hair}"/>`;
+        } else if (member.style === 'pigtails') {
+          hairBack = `<circle cx="24" cy="52" r="14" fill="${member.hair}"/><circle cx="96" cy="52" r="14" fill="${member.hair}"/>`;
+          hairTop = `<path d="M32 48 Q60 18 88 48 Z" fill="${member.hair}"/>`;
+        } else if (member.style === 'bun') {
+          hairBack = `<circle cx="60" cy="22" r="14" fill="${member.hair}"/>`;
+          hairTop = `<path d="M32 48 Q60 20 88 48 Z" fill="${member.hair}"/>`;
+        } else if (member.style === 'spiky') {
+          hairTop = `<polygon points="32,48 40,22 52,36 60,18 68,36 80,22 88,48" fill="${member.hair}"/>`;
+        } else {
+          hairTop = `<path d="M32 48 Q60 20 88 48 Q74 38 60 38 Q46 38 32 48 Z" fill="${member.hair}"/>`;
+        }
+
+        const glassesSVG = member.glasses
+          ? `<circle cx="48" cy="56" r="8" fill="none" stroke="#334155" stroke-width="2.5"/>
+             <circle cx="72" cy="56" r="8" fill="none" stroke="#334155" stroke-width="2.5"/>
+             <line x1="56" y1="56" x2="64" y2="56" stroke="#334155" stroke-width="2.5"/>`
+          : '';
+
+        return `<svg viewBox="0 0 120 120" class="w-full h-full">
+          ${hairBack}
+          <path d="M28 112 C28 84 92 84 92 112 Z" fill="${member.shirt}"/>
+          <circle cx="60" cy="56" r="28" fill="${member.skin}"/>
+          ${hairTop}
+          <circle cx="48" cy="56" r="4" fill="#1e293b"/>
+          <circle cx="72" cy="56" r="4" fill="#1e293b"/>
+          ${glassesSVG}
+          <circle cx="40" cy="64" r="4.5" fill="#fda4af" opacity="0.65"/>
+          <circle cx="80" cy="64" r="4.5" fill="#fda4af" opacity="0.65"/>
+          <path d="M49 68 Q60 78 71 68" fill="none" stroke="#9a3412" stroke-width="3.2" stroke-linecap="round"/>
+        </svg>`;
+      }
+
+      /* ---------------------------------------------------------
+         2. WEB AUDIO API SOUND EFFECTS & IPAD AUDIO UNLOCK
+         --------------------------------------------------------- */
+      let audioCtx = null;
+      let isMuted = false;
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        return audioCtx;
+      }
+
+      function unlockAudio() {
+        try {
+          const ctx = getAudioContext();
+          if (ctx && ctx.state === 'suspended') ctx.resume();
+          if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+        } catch (e) {}
+      }
+
+      function playStepSound(stepIndex = 0) {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') ctx.resume();
+
+          const baseFreq = 330 + stepIndex * 45;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, ctx.currentTime + 0.08);
+
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.1);
+        } catch (e) {}
+      }
+
+      function playOopsSound() {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') ctx.resume();
+
+          const now = ctx.currentTime;
+          [240, 180].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+            gain.gain.setValueAtTime(0.11, now + idx * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.12);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.11);
+            osc.stop(now + idx * 0.11 + 0.13);
+          });
+        } catch (e) {}
+      }
+
+      function playSuccessFanfare() {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') ctx.resume();
+
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            const start = now + idx * 0.09;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.18, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.3);
+          });
+        } catch (e) {}
+      }
+
+      /* ---------------------------------------------------------
+         3. WEB SPEECH API (Full Q&A Dialogue TTS)
+         --------------------------------------------------------- */
+      let dialogueTimer = null;
+
+      function clearSpeakingIndicators() {
+        if (dialogueTimer) {
+          clearTimeout(dialogueTimer);
+          dialogueTimer = null;
+        }
+        const pillQ = document.getElementById('pill-speaking-q');
+        const pillA = document.getElementById('pill-speaking-a');
+        if (pillQ) pillQ.classList.remove('speaking-pill-active');
+        if (pillA) pillA.classList.remove('speaking-pill-active');
+      }
+
+      function stopSpeech() {
+        clearSpeakingIndicators();
+        try {
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        } catch (e) {}
+      }
+
+      function getPreferredVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices();
+        return voices.find(v => v.lang.startsWith('en-US') && (v.name.includes('Samantha') || v.name.includes('Google') || v.name.includes('Natural')))
+          || voices.find(v => v.lang.startsWith('en'))
+          || null;
+      }
+
+      function speakDialogue(questionText, answerText, rate = 0.92) {
+        if (isMuted) return;
+        stopSpeech();
+        try {
+          if (!('speechSynthesis' in window)) return;
+          const voice = getPreferredVoice();
+          const pillQ = document.getElementById('pill-speaking-q');
+          const pillA = document.getElementById('pill-speaking-a');
+
+          const utterQ = new SpeechSynthesisUtterance(questionText);
+          utterQ.lang = 'en-US';
+          utterQ.rate = rate;
+          utterQ.pitch = 1.12;
+          if (voice) utterQ.voice = voice;
+
+          const utterA = new SpeechSynthesisUtterance(answerText);
+          utterA.lang = 'en-US';
+          utterA.rate = rate;
+          utterA.pitch = 0.96;
+          if (voice) utterA.voice = voice;
+
+          utterQ.onstart = () => {
+            if (pillQ) pillQ.classList.add('speaking-pill-active');
+            if (pillA) pillA.classList.remove('speaking-pill-active');
+          };
+
+          utterQ.onend = () => {
+            if (pillQ) pillQ.classList.remove('speaking-pill-active');
+            dialogueTimer = setTimeout(() => {
+              if (!isMuted) window.speechSynthesis.speak(utterA);
+            }, 480);
+          };
+
+          utterA.onstart = () => {
+            if (pillA) pillA.classList.add('speaking-pill-active');
+          };
+
+          utterA.onend = () => {
+            if (pillA) pillA.classList.remove('speaking-pill-active');
+          };
+
+          utterQ.onerror = () => clearSpeakingIndicators();
+          utterA.onerror = () => clearSpeakingIndicators();
+
+          window.speechSynthesis.speak(utterQ);
+        } catch (e) {}
+      }
+
+      function speakSingle(text, rate = 0.95) {
+        if (isMuted) return;
+        stopSpeech();
+        try {
+          if (!('speechSynthesis' in window)) return;
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'en-US';
+          utter.rate = rate;
+          utter.pitch = 1.05;
+          const voice = getPreferredVoice();
+          if (voice) utter.voice = voice;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {}
+      }
+
+      /* ---------------------------------------------------------
+         4. SQUARE MAZE GENERATOR & GAME STATE
+         --------------------------------------------------------- */
+      const TOTAL_ROUNDS = 10;
+      const DISTRACTOR_POOL = [
+        'Do', 'you', 'have', 'a', 'Yes,', 'No,', 'I', 'do.', "don't.",
+        'dog.', 'cat.', 'bird.', 'fish.', 'turtle.', 'rabbit.',
+        'dog?', 'cat?', 'bird?', 'fish?', 'turtle?', 'rabbit?'
+      ];
+
+      let state = {
+        mode: 'mix',          // 'mix' | 'questions' | 'answers'
+        difficulty: 'easy',   // 'easy' | 'challenge'
+        rounds: [],
+        currentIndex: 0,
+        stepIndex: 0,         // 0 = standing on START, 1..L = on word step, L+1 = reached END
+        isAnimating: false,
+        hintCellKey: null,
+        reunitedList: []
+      };
+
+      function shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      /**
+       * Builds an N x N square maze where:
+       * - (0, 0) is START
+       * - (N-1, N-1) is END
+       * - A random orthogonal path of (2*N - 3) word tiles connects START to END:
+       *     3 words -> 3x3 grid
+       *     5 words -> 4x4 grid
+       *     7 words -> 5x5 grid
+       * - Non-path cells are filled with distractor words, strictly avoiding
+       *   placing a duplicate of the next expected word adjacent to a path cell.
+       */
+      function buildMazeForWords(targetWords) {
+        const gridSize = (targetWords.length + 1) / 2 + 1; // 3->3, 5->4, 7->5
+        const stepsCount = gridSize - 1;
+
+        // Generate a random monotonic path of Right ('R') and Down ('D') moves
+        const moves = [
+          ...Array(stepsCount).fill('R'),
+          ...Array(stepsCount).fill('D')
+        ];
+        const shuffledMoves = shuffle(moves);
+
+        // Build path coordinates: index 0 is START (0,0), last is END (N-1, N-1)
+        const path = [{ r: 0, c: 0, type: 'start', text: 'START' }];
+        let r = 0, c = 0;
+        for (let i = 0; i < shuffledMoves.length; i++) {
+          if (shuffledMoves[i] === 'R') c++;
+          else r++;
+
+          if (i < targetWords.length) {
+            path.push({ r, c, type: 'word', text: targetWords[i] });
+          } else {
+            path.push({ r, c, type: 'end', text: 'END' });
+          }
+        }
+
+        // Create N x N grid
+        const grid = Array.from({ length: gridSize }, (_, row) =>
+          Array.from({ length: gridSize }, (_, col) => ({
+            r: row,
+            c: col,
+            type: 'distractor',
+            text: '',
+            pathIndex: -1
+          }))
+        );
+
+        // Stamp the solution path onto the grid
+        path.forEach((node, idx) => {
+          grid[node.r][node.c] = {
+            r: node.r,
+            c: node.c,
+            type: node.type,
+            text: node.text,
+            pathIndex: idx
+          };
+        });
+
+        // Fill remaining distractor cells safely (avoid ambiguous duplicate words next to path steps)
+        for (let row = 0; row < gridSize; row++) {
+          for (let col = 0; col < gridSize; col++) {
+            if (grid[row][col].pathIndex !== -1) continue;
+
+            // Collect forbidden words: if this cell is orthogonally adjacent to path[k],
+            // do not give it the same text as path[k+1]!
+            const forbidden = new Set();
+            const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+            dirs.forEach(([dr, dc]) => {
+              const nr = row + dr;
+              const nc = col + dc;
+              if (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize) {
+                const neighbor = grid[nr][nc];
+                if (neighbor.pathIndex >= 0 && neighbor.pathIndex + 1 < path.length) {
+                  forbidden.add(path[neighbor.pathIndex + 1].text);
+                }
+              }
+            });
+
+            const validDistractors = DISTRACTOR_POOL.filter(w => !forbidden.has(w));
+            const chosen = validDistractors[Math.floor(Math.random() * validDistractors.length)] || 'have';
+            grid[row][col].text = chosen;
+          }
+        }
+
+        return { gridSize, grid, path };
+      }
+
+      function generateRounds() {
+        const rounds = [];
+        for (let i = 0; i < TOTAL_ROUNDS; i++) {
+          const actualPet = PETS[Math.floor(Math.random() * PETS.length)];
+          const family = FAMILY_MEMBERS[i % FAMILY_MEMBERS.length];
+
+          const isYesDialogue = (i % 2 === 0);
+          let askedPet = actualPet;
+          if (!isYesDialogue) {
+            const otherPets = PETS.filter(p => p.id !== actualPet.id);
+            askedPet = otherPets[Math.floor(Math.random() * otherPets.length)];
+          }
+
+          const questionText = `Do you have a ${askedPet.name}?`;
+          const answerText = isYesDialogue
+            ? 'Yes, I do.'
+            : `No, I don't. I have a ${actualPet.name}.`;
+
+          let buildTarget;
+          if (state.mode === 'questions') buildTarget = 'question';
+          else if (state.mode === 'answers') buildTarget = 'answer';
+          else buildTarget = (i % 3 === 0) ? 'question' : 'answer';
+
+          let targetWords = [];
+          let targetDisplayText = '';
+
+          if (buildTarget === 'question') {
+            targetWords = ['Do', 'you', 'have', 'a', `${askedPet.name}?`];
+            targetDisplayText = questionText;
+          } else if (isYesDialogue) {
+            targetWords = ['Yes,', 'I', 'do.'];
+            targetDisplayText = answerText;
+          } else {
+            targetWords = ['No,', 'I', "don't.", 'I', 'have', 'a', `${actualPet.name}.`];
+            targetDisplayText = answerText;
+          }
+
+          const maze = buildMazeForWords(targetWords);
+
+          rounds.push({
+            pet: actualPet,
+            askedPet,
+            isYesDialogue,
+            family,
+            buildTarget,
+            questionText,
+            answerText,
+            targetDisplayText,
+            targetWords,
+            maze
+          });
+        }
+        return rounds;
+      }
+
+      /* ---------------------------------------------------------
+         5. DOM REFERENCES
+         --------------------------------------------------------- */
+      const elStarBar = document.getElementById('star-bar');
+      const elRoundCounter = document.getElementById('round-counter');
+      const elTypeBadge = document.getElementById('type-badge');
+      const elTypeIcon = document.getElementById('type-icon');
+      const elTypeLabel = document.getElementById('type-label');
+      const elPetHintChip = document.getElementById('pet-hint-chip');
+      const elSentenceTrail = document.getElementById('sentence-trail');
+      const elFeedback = document.getElementById('feedback-banner');
+      const elMazeGrid = document.getElementById('maze-grid');
+      const elCelebration = document.getElementById('celebration-layer');
+
+      const elStartOverlay = document.getElementById('start-overlay');
+      const elEndOverlay = document.getElementById('end-overlay');
+      const elReunitedGrid = document.getElementById('reunited-grid');
+
+      /* ---------------------------------------------------------
+         6. RENDERING FUNCTIONS
+         --------------------------------------------------------- */
+      function showFeedback(msg, tone = 'info') {
+        elFeedback.textContent = msg;
+        elFeedback.className = 'px-4 py-1 rounded-full font-bold text-xs sm:text-sm shadow-sm border-2 transition-all duration-200';
+        if (tone === 'success') {
+          elFeedback.classList.add('bg-emerald-100', 'border-emerald-400', 'text-emerald-900');
+        } else if (tone === 'error') {
+          elFeedback.classList.add('bg-rose-100', 'border-rose-400', 'text-rose-900');
+        } else {
+          elFeedback.classList.add('bg-white', 'border-amber-300', 'text-amber-900');
+        }
+      }
+
+      function renderStars() {
+        elStarBar.innerHTML = '';
+        for (let i = 0; i < TOTAL_ROUNDS; i++) {
+          const span = document.createElement('span');
+          span.className = 'text-base sm:text-xl transition-transform duration-300';
+          if (i < state.currentIndex) {
+            span.textContent = '⭐';
+          } else if (i === state.currentIndex) {
+            span.textContent = '🌟';
+            span.classList.add('scale-125');
+          } else {
+            span.textContent = '☆';
+            span.classList.add('text-slate-300');
+          }
+          elStarBar.appendChild(span);
+        }
+        elRoundCounter.textContent = `${Math.min(state.currentIndex + 1, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`;
+      }
+
+      function renderSentenceTrail() {
+        const round = state.rounds[state.currentIndex];
+        elSentenceTrail.innerHTML = '';
+
+        round.targetWords.forEach((word, idx) => {
+          const chip = document.createElement('span');
+          const collected = state.stepIndex >= idx + 1;
+          if (collected) {
+            chip.className = 'px-2.5 py-0.5 rounded-xl bg-amber-400 border-2 border-amber-600 text-white font-extrabold text-sm sm:text-base shadow-sm animate-tile-pop';
+            chip.textContent = word;
+          } else {
+            chip.className = 'px-2.5 py-0.5 rounded-xl bg-slate-100 border-2 border-dashed border-slate-300 text-slate-400 font-bold text-sm sm:text-base min-w-[38px] text-center';
+            chip.textContent = '?';
+          }
+          elSentenceTrail.appendChild(chip);
+        });
+      }
+
+      function isOrthogonalNeighbor(r1, c1, r2, c2) {
+        return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+      }
+
+      function renderMaze() {
+        const round = state.rounds[state.currentIndex];
+        const { gridSize, grid, path } = round.maze;
+        const currentPos = path[state.stepIndex];
+        const isLastWordReached = state.stepIndex === round.targetWords.length;
+
+        elMazeGrid.style.gridTemplateColumns = `repeat(${gridSize}, minmax(0, 1fr))`;
+        elMazeGrid.style.gridTemplateRows = `repeat(${gridSize}, minmax(0, 1fr))`;
+        elMazeGrid.innerHTML = '';
+
+        // Dynamic font size based on grid dimensions
+        const wordFontClass = gridSize === 3
+          ? 'text-lg sm:text-2xl'
+          : gridSize === 4
+            ? 'text-base sm:text-xl'
+            : 'text-xs sm:text-base';
+
+        for (let r = 0; r < gridSize; r++) {
+          for (let c = 0; c < gridSize; c++) {
+            const cell = grid[r][c];
+            const btn = document.createElement('button');
+            btn.dataset.r = r;
+            btn.dataset.c = c;
+            btn.className = 'maze-tile';
+
+            const isCurrent = (currentPos.r === r && currentPos.c === c);
+            const isVisited = (cell.pathIndex >= 0 && cell.pathIndex < state.stepIndex);
+            const isNeighbor = isOrthogonalNeighbor(currentPos.r, currentPos.c, r, c);
+            const isHinted = state.hintCellKey === `${r},${c}`;
+
+            if (cell.type === 'start') {
+              btn.classList.add(isCurrent ? 'tile-current' : 'tile-start');
+              btn.innerHTML = isCurrent
+                ? `<div class="w-10 h-10 sm:w-14 sm:h-14 animate-pet-bounce">${round.pet.svg}</div>
+                   <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider leading-none mt-0.5">START</span>`
+                : `<span class="text-lg sm:text-2xl">🐾</span>
+                   <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider leading-none">START</span>`;
+            } else if (cell.type === 'end') {
+              if (isCurrent) {
+                btn.classList.add('tile-current');
+                btn.innerHTML = `
+                  <div class="flex items-center justify-center -space-x-2">
+                    <div class="w-8 h-8 sm:w-11 sm:h-11 animate-pet-bounce">${round.pet.svg}</div>
+                    <div class="w-8 h-8 sm:w-11 sm:h-11">${buildFamilySVG(round.family)}</div>
+                  </div>
+                  <span class="text-[10px] sm:text-xs font-extrabold uppercase leading-none">💖 YAY!</span>
+                `;
+              } else {
+                btn.classList.add(isLastWordReached ? 'tile-end-ready' : 'tile-end');
+                btn.innerHTML = `
+                  <div class="w-10 h-10 sm:w-14 sm:h-14">${buildFamilySVG(round.family)}</div>
+                  <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider leading-none mt-0.5">${isLastWordReached ? 'TAP END!' : 'END'}</span>
+                `;
+              }
+            } else if (isCurrent) {
+              btn.classList.add('tile-current', 'animate-tile-pop');
+              btn.innerHTML = `
+                <div class="w-8 h-8 sm:w-11 sm:h-11 animate-pet-bounce -mb-1">${round.pet.svg}</div>
+                <span class="${wordFontClass} leading-tight">${cell.text}</span>
+              `;
+            } else if (isVisited) {
+              btn.classList.add('tile-visited');
+              btn.innerHTML = `
+                <span class="text-[10px] sm:text-xs opacity-90 leading-none">🐾</span>
+                <span class="${wordFontClass} leading-tight">${cell.text}</span>
+              `;
+            } else {
+              if (state.difficulty === 'easy' && isNeighbor && !state.isAnimating) {
+                btn.classList.add('tile-neighbor');
+              } else {
+                btn.classList.add('tile-default');
+              }
+              btn.innerHTML = `<span class="${wordFontClass} leading-tight px-1">${cell.text}</span>`;
+            }
+
+            if (isHinted && !isCurrent && !isVisited) {
+              btn.classList.add('animate-hint', 'ring-4', 'ring-amber-300');
+            }
+
+            btn.addEventListener('click', () => handleTileTap(r, c, btn));
+            elMazeGrid.appendChild(btn);
+          }
+        }
+      }
+
+      function loadRound() {
+        const round = state.rounds[state.currentIndex];
+        state.stepIndex = 0;
+        state.isAnimating = false;
+        state.hintCellKey = null;
+
+        renderStars();
+
+        // Update Task Badge
+        if (round.buildTarget === 'question') {
+          elTypeBadge.className = 'px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm border-2 shadow-sm flex items-center gap-1.5 bg-purple-100 border-purple-400 text-purple-900';
+          elTypeIcon.textContent = '❓';
+          elTypeLabel.textContent = 'Follow the QUESTION (?)';
+        } else {
+          elTypeBadge.className = 'px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm border-2 shadow-sm flex items-center gap-1.5 bg-amber-100 border-amber-400 text-amber-900';
+          elTypeIcon.textContent = '💬';
+          elTypeLabel.textContent = 'Follow the ANSWER';
+        }
+
+        // Update Pet Cue Chip
+        if (round.isYesDialogue) {
+          elPetHintChip.innerHTML = `
+            <span class="text-base">${round.pet.emoji}</span>
+            <span>${round.pet.name}</span>
+            <span class="text-emerald-600 font-extrabold">✓</span>
+          `;
+        } else {
+          elPetHintChip.innerHTML = `
+            <span class="inline-flex items-center gap-0.5 opacity-60 line-through decoration-rose-500 decoration-2">
+              <span>${round.askedPet.emoji}</span>
+              <span>${round.askedPet.name}</span>
+            </span>
+            <span class="text-rose-500 font-extrabold text-xs">❌</span>
+            <span class="text-slate-400">→</span>
+            <span class="inline-flex items-center gap-1 text-emerald-800">
+              <span class="text-base">${round.pet.emoji}</span>
+              <span>${round.pet.name}</span>
+            </span>
+          `;
+        }
+
+        renderSentenceTrail();
+        renderMaze();
+        showFeedback('Listen and step onto the first word next to START!', 'info');
+
+        setTimeout(() => {
+          if (!state.isAnimating && elStartOverlay.classList.contains('hidden')) {
+            speakDialogue(round.questionText, round.answerText, 0.92);
+          }
+        }, 350);
+      }
+
+      /* ---------------------------------------------------------
+         7. NAVIGATION & INTERACTION LOGIC
+         --------------------------------------------------------- */
+      function handleTileTap(r, c, btnElement) {
+        if (state.isAnimating) return;
+
+        const round = state.rounds[state.currentIndex];
+        const { path } = round.maze;
+        const currentPos = path[state.stepIndex];
+        const nextExpected = path[state.stepIndex + 1];
+
+        // Ignore tapping the current square
+        if (currentPos.r === r && currentPos.c === c) return;
+
+        // Check if tapped square is orthogonally adjacent (Up, Down, Left, Right)
+        if (!isOrthogonalNeighbor(currentPos.r, currentPos.c, r, c)) {
+          playOopsSound();
+          if (btnElement) {
+            btnElement.classList.remove('animate-wobble');
+            void btnElement.offsetWidth;
+            btnElement.classList.add('animate-wobble');
+          }
+          showFeedback('Move one square Up, Down, Left, or Right next to your pet!', 'error');
+          return;
+        }
+
+        // Check if it is the exact next step in the sentence path
+        if (nextExpected && nextExpected.r === r && nextExpected.c === c) {
+          state.stepIndex++;
+          state.hintCellKey = null;
+
+          if (state.stepIndex === path.length - 1) {
+            // Reached END!
+            handleRoundSuccess(round);
+          } else {
+            playStepSound(state.stepIndex);
+            renderSentenceTrail();
+            renderMaze();
+
+            if (state.stepIndex === round.targetWords.length) {
+              showFeedback(`Almost there! Tap ${round.family.label} at END to finish! 💖`, 'success');
+            } else {
+              showFeedback('Nice step! Keep following the sentence!', 'info');
+            }
+          }
+        } else {
+          // Wrong adjacent word
+          playOopsSound();
+          if (btnElement) {
+            btnElement.classList.add('tile-wrong', 'animate-wobble');
+            setTimeout(() => {
+              btnElement.classList.remove('tile-wrong', 'animate-wobble');
+            }, 420);
+          }
+          showFeedback('Oops! That is not the next word. Try another square!', 'error');
+        }
+      }
+
+      function moveByDelta(dr, dc) {
+        if (state.isAnimating || !elStartOverlay.classList.contains('hidden')) return;
+        const round = state.rounds[state.currentIndex];
+        if (!round) return;
+        const { gridSize, path } = round.maze;
+        const currentPos = path[state.stepIndex];
+        const nr = currentPos.r + dr;
+        const nc = currentPos.c + dc;
+        if (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize) {
+          const btn = elMazeGrid.querySelector(`button[data-r="${nr}"][data-c="${nc}"]`);
+          handleTileTap(nr, nc, btn);
+        }
+      }
+
+      function handleRoundSuccess(round) {
+        state.isAnimating = true;
+        state.reunitedList.push({ pet: round.pet, family: round.family });
+
+        renderSentenceTrail();
+        renderMaze();
+        playSuccessFanfare();
+        spawnCelebration();
+        showFeedback(`🎉 Great job! "${round.targetDisplayText}"`, 'success');
+
+        setTimeout(() => {
+          speakSingle(round.targetDisplayText, 0.95);
+        }, 350);
+
+        setTimeout(() => {
+          state.currentIndex++;
+          if (state.currentIndex >= TOTAL_ROUNDS) {
+            showEndScreen();
+          } else {
+            loadRound();
+          }
+        }, 2700);
+      }
+
+      function spawnCelebration() {
+        elCelebration.innerHTML = '';
+        const heartIcons = ['💖', '💛', '💚', '✨', '🌟'];
+        for (let i = 0; i < 14; i++) {
+          const el = document.createElement('div');
+          el.textContent = heartIcons[i % heartIcons.length];
+          el.className = 'absolute text-2xl sm:text-3xl';
+          el.style.left = `${40 + Math.random() * 20}%`;
+          el.style.top = `${45 + Math.random() * 15}%`;
+          el.style.setProperty('--tx', `${(Math.random() - 0.5) * 180}px`);
+          el.style.setProperty('--ty', `${-70 - Math.random() * 110}px`);
+          el.style.animation = `heartBurst ${0.9 + Math.random() * 0.6}s ease-out forwards`;
+          elCelebration.appendChild(el);
+        }
+
+        const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a855f7'];
+        for (let i = 0; i < 24; i++) {
+          const c = document.createElement('div');
+          c.className = 'absolute w-3 h-3 rounded-sm';
+          c.style.backgroundColor = colors[i % colors.length];
+          c.style.left = `${15 + Math.random() * 70}%`;
+          c.style.top = `${Math.random() * 15}%`;
+          c.style.animation = `confettiFall ${1.0 + Math.random() * 0.8}s ease-in forwards`;
+          elCelebration.appendChild(c);
+        }
+      }
+
+      function giveHint() {
+        if (state.isAnimating) return;
+        const round = state.rounds[state.currentIndex];
+        const nextExpected = round.maze.path[state.stepIndex + 1];
+        if (!nextExpected) return;
+
+        state.hintCellKey = `${nextExpected.r},${nextExpected.c}`;
+        playStepSound(5);
+        if (nextExpected.type === 'end') {
+          showFeedback(`Hint: Tap ${round.family.label} at END!`, 'info');
+        } else {
+          showFeedback(`Hint: Step onto "${nextExpected.text}" next!`, 'info');
+        }
+        renderMaze();
+      }
+
+      function restartCurrentMaze() {
+        if (state.isAnimating) return;
+        if (state.stepIndex === 0) return;
+        state.stepIndex = 0;
+        state.hintCellKey = null;
+        playStepSound(0);
+        renderSentenceTrail();
+        renderMaze();
+        showFeedback('Back at START! Follow the sentence from the beginning.', 'info');
+      }
+
+      function showEndScreen() {
+        renderStars();
+        elReunitedGrid.innerHTML = '';
+        state.reunitedList.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'bg-white border-2 border-emerald-200 rounded-xl p-1.5 flex flex-col items-center justify-center shadow-sm';
+          card.innerHTML = `
+            <span class="text-2xl sm:text-3xl">${item.pet.emoji}</span>
+            <span class="text-[10px] sm:text-xs font-bold text-emerald-800 truncate w-full">${item.pet.label}</span>
+          `;
+          elReunitedGrid.appendChild(card);
+        });
+        elEndOverlay.classList.remove('hidden');
+        elEndOverlay.classList.add('flex');
+        playSuccessFanfare();
+      }
+
+      function startGame() {
+        unlockAudio();
+        state.rounds = generateRounds();
+        state.currentIndex = 0;
+        state.reunitedList = [];
+        elStartOverlay.classList.add('hidden');
+        elEndOverlay.classList.add('hidden');
+        elEndOverlay.classList.remove('flex');
+        loadRound();
+      }
+
+      /* ---------------------------------------------------------
+         8. EVENT LISTENERS (Touch, Click, Swipe & Arrow Keys)
+         --------------------------------------------------------- */
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            b.className = 'mode-btn btn-3d rounded-2xl py-3 px-2 font-bold text-sm sm:text-base border-2 bg-sky-50 text-sky-800 border-sky-200';
+          });
+          btn.className = 'mode-btn btn-3d rounded-2xl py-3 px-2 font-bold text-sm sm:text-base border-3 bg-sky-500 text-white border-sky-700 shadow-[0_4px_0_#0369a1]';
+          playStepSound(2);
+        });
+      });
+
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.difficulty = btn.dataset.diff;
+          document.querySelectorAll('.diff-btn').forEach(b => {
+            b.className = 'diff-btn btn-3d rounded-2xl py-3 px-3 font-bold text-sm sm:text-base border-2 bg-emerald-50 text-emerald-800 border-emerald-200';
+          });
+          btn.className = 'diff-btn btn-3d rounded-2xl py-3 px-3 font-bold text-sm sm:text-base border-3 bg-emerald-500 text-white border-emerald-700 shadow-[0_4px_0_#15803d]';
+          playStepSound(2);
+        });
+      });
+
+      document.getElementById('btn-start-game').addEventListener('click', startGame);
+      document.getElementById('btn-play-again').addEventListener('click', startGame);
+
+      document.getElementById('btn-home').addEventListener('click', () => {
+        stopSpeech();
+        elStartOverlay.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-mute').addEventListener('click', (e) => {
+        isMuted = !isMuted;
+        e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+        if (isMuted) stopSpeech();
+      });
+
+      document.getElementById('btn-listen').addEventListener('click', () => {
+        unlockAudio();
+        const round = state.rounds[state.currentIndex];
+        if (round) speakDialogue(round.questionText, round.answerText, 0.92);
+      });
+
+      document.getElementById('btn-slow').addEventListener('click', () => {
+        unlockAudio();
+        const round = state.rounds[state.currentIndex];
+        if (round) speakDialogue(round.questionText, round.answerText, 0.65);
+      });
+
+      document.getElementById('btn-restart').addEventListener('click', restartCurrentMaze);
+      document.getElementById('btn-hint').addEventListener('click', giveHint);
+
+      // Keyboard navigation (Arrow keys & WASD)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); moveByDelta(-1, 0); }
+        else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); moveByDelta(1, 0); }
+        else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); moveByDelta(0, -1); }
+        else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); moveByDelta(0, 1); }
+      });
+
+      // Swipe gesture support on the square maze for iPads
+      let touchStartX = 0;
+      let touchStartY = 0;
+      elMazeGrid.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      elMazeGrid.addEventListener('touchend', (e) => {
+        if (e.changedTouches.length === 1) {
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          const threshold = 36;
+          if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+            if (Math.abs(dx) > Math.abs(dy)) {
+              moveByDelta(0, dx > 0 ? 1 : -1);
+            } else {
+              moveByDelta(dy > 0 ? 1 : -1, 0);
+            }
+          }
+        }
+      }, { passive: true });
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+      }
+    })();
+  </script>
+</body>
+</html>

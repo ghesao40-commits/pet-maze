@@ -1,0 +1,2540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pet Word Maze — Whole-Class Smartboard &amp; iPad ESL Game</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- QR Code Generator Library (with CDN fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" onerror="const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';document.head.appendChild(s);"></script>
+
+  <!-- MQTT over WebSockets (WSS) Fallback Relay -->
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" onerror="const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';document.head.appendChild(s);"></script>
+
+  <!-- Kid-friendly rounded fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================
+       BASE & IPAD TOUCH OPTIMIZATION
+       ========================================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Fredoka', 'Nunito', system-ui, -apple-system, sans-serif;
+      background: #e0f2fe;
+    }
+
+    /* =========================================================
+       ANIMATIONS
+       ========================================================= */
+    @keyframes popIn {
+      0% { transform: scale(0.84); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes wrongShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    @keyframes stepPulse {
+      0%, 100% { box-shadow: 0 4px 0 #94a3b8, 0 0 0 0 rgba(56, 189, 248, 0.55); }
+      50% { box-shadow: 0 4px 0 #0284c7, 0 0 0 7px rgba(56, 189, 248, 0); }
+    }
+
+    @keyframes hintGlow {
+      0%, 100% { box-shadow: 0 4px 0 #d97706, 0 0 0 0 rgba(251, 191, 36, 0.9); transform: scale(1); }
+      50% { box-shadow: 0 4px 0 #d97706, 0 0 0 11px rgba(251, 191, 36, 0); transform: scale(1.05); }
+    }
+
+    @keyframes petBounce {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(280px) rotate(540deg); opacity: 0; }
+    }
+
+    .animate-pop-in { animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .animate-wrong { animation: wrongShake 0.36s ease-in-out; }
+    .animate-pet-bounce { animation: petBounce 1.4s ease-in-out infinite; }
+
+    /* =========================================================
+       TACTILE 3D BUTTONS
+       ========================================================= */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      cursor: pointer;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+
+    .btn-blue {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      border: 3px solid #0369a1;
+      box-shadow: 0 5px 0 #075985;
+      color: #ffffff;
+    }
+    .btn-blue:active:not(:disabled) { box-shadow: 0 2px 0 #075985; }
+
+    .btn-teal {
+      background: linear-gradient(180deg, #2dd4bf 0%, #0d9488 100%);
+      border: 3px solid #0f766e;
+      box-shadow: 0 5px 0 #115e59;
+      color: #ffffff;
+    }
+    .btn-teal:active:not(:disabled) { box-shadow: 0 2px 0 #115e59; }
+
+    .btn-green {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border: 3px solid #15803d;
+      box-shadow: 0 5px 0 #166534;
+      color: #ffffff;
+    }
+    .btn-green:active:not(:disabled) { box-shadow: 0 2px 0 #166534; }
+
+    .btn-amber {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      border: 3px solid #b45309;
+      box-shadow: 0 5px 0 #92400e;
+      color: #ffffff;
+    }
+    .btn-amber:active:not(:disabled) { box-shadow: 0 2px 0 #92400e; }
+
+    .btn-rose {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      border: 3px solid #be123c;
+      box-shadow: 0 5px 0 #9f1239;
+      color: #ffffff;
+    }
+    .btn-rose:active:not(:disabled) { box-shadow: 0 2px 0 #9f1239; }
+
+    .btn-purple {
+      background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+      border: 3px solid #6d28d9;
+      box-shadow: 0 5px 0 #5b21b6;
+      color: #ffffff;
+    }
+    .btn-purple:active:not(:disabled) { box-shadow: 0 2px 0 #5b21b6; }
+
+    /* Speaking indicator highlight */
+    .speaking-pill-active {
+      background: #fef08a !important;
+      border-color: #eab308 !important;
+      color: #854d0e !important;
+      transform: scale(1.07);
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.45);
+    }
+
+    /* =========================================================
+       SQUARE MAZE TILES (STUDENT IPAD & SMARTBOARD)
+       ========================================================= */
+    .maze-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      border: 3px solid #cbd5e1;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      box-shadow: 0 4px 0 #cbd5e1;
+      color: #1e293b;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.1;
+      padding: 4px;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .maze-tile:active {
+      transform: translateY(2px) scale(0.97);
+    }
+
+    .maze-tile-neighbor {
+      border-color: #38bdf8;
+      background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+      animation: stepPulse 1.7s ease-in-out infinite;
+    }
+
+    .maze-tile-visited {
+      background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+      border-color: #22c55e;
+      box-shadow: 0 4px 0 #16a34a;
+      color: #14532d;
+    }
+
+    .maze-tile-current {
+      background: linear-gradient(180deg, #fef08a 0%, #fde047 100%);
+      border-color: #eab308;
+      box-shadow: 0 4px 0 #ca8a04, 0 0 0 4px rgba(250, 204, 21, 0.45);
+      color: #713f12;
+      z-index: 5;
+    }
+
+    .maze-tile-end {
+      background: linear-gradient(180deg, #ffe4e6 0%, #fecdd3 100%);
+      border-color: #fb7185;
+      box-shadow: 0 4px 0 #e11d48;
+      color: #881337;
+    }
+
+    .maze-tile-wrong {
+      background: linear-gradient(180deg, #fee2e2 0%, #fecaca 100%) !important;
+      border-color: #ef4444 !important;
+      box-shadow: 0 4px 0 #b91c1c !important;
+      color: #991b1b !important;
+    }
+
+    .maze-tile-hint {
+      border-color: #f59e0b !important;
+      background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%) !important;
+      animation: hintGlow 1s ease-in-out infinite !important;
+    }
+
+    /* Smartboard Display Maze Tiles */
+    .sb-maze-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      border: 3px solid #cbd5e1;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      box-shadow: 0 4px 0 #cbd5e1;
+      color: #0f172a;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.1;
+      padding: 4px;
+      transition: all 0.2s ease;
+    }
+
+    .sb-tile-start {
+      background: linear-gradient(180deg, #fef08a 0%, #fde047 100%);
+      border-color: #eab308;
+      box-shadow: 0 4px 0 #ca8a04;
+      color: #713f12;
+    }
+
+    .sb-tile-end {
+      background: linear-gradient(180deg, #ffe4e6 0%, #fecdd3 100%);
+      border-color: #fb7185;
+      box-shadow: 0 4px 0 #e11d48;
+      color: #881337;
+    }
+
+    .sb-tile-solution {
+      background: linear-gradient(180deg, #bbf7d0 0%, #86efac 100%) !important;
+      border-color: #16a34a !important;
+      box-shadow: 0 4px 0 #15803d !important;
+      color: #14532d !important;
+    }
+
+    /* QR Code container centering */
+    .qr-box img, .qr-box canvas {
+      margin: 0 auto;
+      display: block;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body class="flex flex-col w-full h-full select-none bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-100">
+
+  <!-- =========================================================
+       TOP HUD BAR (Student / Solo View)
+       ========================================================= -->
+  <header class="w-full px-3 sm:px-5 py-2 bg-white/95 backdrop-blur-md border-b-4 border-sky-200 flex items-center justify-between gap-2 z-20 shrink-0 shadow-sm">
+    <div class="flex items-center gap-2">
+      <button id="btn-home" type="button" aria-label="Menu" class="btn-3d bg-sky-100 hover:bg-sky-200 border-2 border-sky-300 text-sky-900 rounded-2xl px-3 py-2 font-bold text-sm sm:text-base flex items-center gap-1.5 min-h-[44px]">
+        <span>🏠</span>
+        <span class="hidden sm:inline">Menu</span>
+      </button>
+      <div class="hidden md:flex flex-col leading-tight">
+        <span class="text-sky-900 font-extrabold text-lg tracking-tight">Pet Word Maze</span>
+      </div>
+    </div>
+
+    <!-- Star Progress Bar -->
+    <div id="star-bar" class="flex items-center gap-1 bg-sky-50 border-2 border-sky-200 rounded-full px-3 py-1 overflow-x-auto max-w-[50vw]">
+      <!-- Injected by JS -->
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Whole-Class Sync Pill -->
+      <div id="live-sync-pill" class="hidden items-center gap-1.5 bg-emerald-100 border-2 border-emerald-400 text-emerald-900 font-bold rounded-2xl px-2.5 py-1.5 text-xs sm:text-sm max-w-[190px] truncate">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+        <span id="live-sync-text" class="truncate">Class</span>
+      </div>
+
+      <div class="bg-amber-100 border-2 border-amber-300 text-amber-900 font-extrabold rounded-2xl px-3 py-1.5 text-sm sm:text-base whitespace-nowrap">
+        <span id="round-counter">1 / 10</span>
+      </div>
+
+      <button id="btn-mute" type="button" aria-label="Toggle Sound" class="btn-3d bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-700 rounded-2xl w-11 h-11 flex items-center justify-center text-xl">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN STUDENT / SOLO MAZE AREA
+       ========================================================= -->
+  <main class="relative flex-1 flex flex-col items-center justify-between px-3 py-2 sm:py-3 overflow-hidden gap-2">
+
+    <!-- SOLO MODE AUDIO & CUE BAR (Hidden in Whole-Class Student iPad Mode) -->
+    <div id="student-audio-bar" class="w-full max-w-3xl flex flex-wrap items-center justify-center gap-2 z-10 shrink-0">
+      <div id="type-badge" class="px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm border-2 shadow-sm flex items-center gap-1.5 bg-purple-100 border-purple-400 text-purple-900">
+        <span id="type-icon">❓</span>
+        <span id="type-label">Find the QUESTION (?)</span>
+      </div>
+
+      <button id="btn-listen" type="button" class="btn-3d btn-blue rounded-2xl px-4 py-1.5 min-h-[44px] font-bold text-sm sm:text-base flex items-center gap-1.5">
+        <span class="text-lg">🔊</span>
+        <span>Listen</span>
+      </button>
+
+      <button id="btn-slow" type="button" class="btn-3d btn-teal rounded-2xl px-3.5 py-1.5 min-h-[44px] font-bold text-sm sm:text-base flex items-center gap-1.5">
+        <span class="text-lg">🐢</span>
+        <span>Slow</span>
+      </button>
+
+      <div class="flex items-center gap-1 bg-white/85 border-2 border-sky-200 rounded-2xl px-1.5 py-1 shadow-sm">
+        <div id="pill-speaking-q" class="px-2 py-0.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold text-xs transition-all">🗣️ Q</div>
+        <div id="pill-speaking-a" class="px-2 py-0.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-600 font-bold text-xs transition-all">💬 A</div>
+      </div>
+
+      <div id="pet-hint-chip" class="px-3 py-1.5 rounded-2xl bg-white/95 border-2 border-emerald-300 text-emerald-900 font-bold text-xs sm:text-sm shadow-sm flex items-center gap-1.5">
+        <span>🐶</span>
+        <span>dog</span>
+      </div>
+    </div>
+
+    <!-- WHOLE-CLASS IPAD BANNER (Shown ONLY in Whole-Class Student Mode) -->
+    <div id="class-ipad-banner" class="hidden w-full max-w-xl items-center justify-center gap-2 bg-indigo-100 border-2 border-indigo-300 text-indigo-900 rounded-2xl px-4 py-1.5 font-extrabold text-xs sm:text-sm shadow-sm shrink-0">
+      <span>👀</span>
+      <span>Look at the Smartboard &amp; tap the matching blank squares from START to END!</span>
+    </div>
+
+    <!-- FEEDBACK & LIVE PROGRESS TRAIL -->
+    <div class="w-full max-w-2xl flex flex-col items-center gap-1 shrink-0 z-10">
+      <div id="feedback-banner" class="px-4 py-1 rounded-full font-bold text-xs sm:text-sm shadow-sm border-2 bg-white border-amber-300 text-amber-900 text-center transition-all">
+        Tap or swipe an adjacent square to move your pet!
+      </div>
+      <div id="sentence-trail" class="w-full min-h-[34px] flex flex-wrap items-center justify-center gap-1.5 px-2">
+        <!-- Trail badges injected by JS -->
+      </div>
+    </div>
+
+    <!-- SQUARE MAZE BOARD CONTAINER -->
+    <div class="relative flex-1 w-full flex items-center justify-center min-h-0">
+      <div class="relative bg-white/90 border-4 border-sky-300 rounded-[28px] shadow-xl p-2.5 sm:p-3.5 aspect-square h-full max-h-[min(56dvh,460px)] max-w-[min(92vw,460px)] flex items-center justify-center">
+        <!-- Maze Grid -->
+        <div id="maze-grid" class="w-full h-full grid gap-2 sm:gap-2.5">
+          <!-- Square tiles injected by JS -->
+        </div>
+
+        <!-- WAITING / ROUND FINISHED OVERLAY ON IPAD (Whole-Class Mode) -->
+        <div id="ipad-wait-overlay" class="hidden absolute inset-0 z-30 bg-white/95 backdrop-blur-sm rounded-[24px] flex-col items-center justify-center text-center p-5 animate-pop-in">
+          <div id="ipad-wait-icon" class="text-5xl sm:text-6xl mb-2">✅</div>
+          <h3 id="ipad-wait-title" class="text-xl sm:text-2xl font-extrabold text-emerald-800 mb-1">Sent to Teacher!</h3>
+          <p id="ipad-wait-sub" class="text-slate-600 text-sm sm:text-base font-bold max-w-xs">
+            Great job! Waiting for the teacher to start the next round...
+          </p>
+          <button id="btn-retry-sync" type="button" class="hidden mt-4 btn-3d btn-blue rounded-2xl px-5 py-2.5 font-extrabold text-sm sm:text-base">
+            🔄 Retry Connection
+          </button>
+        </div>
+
+        <!-- Celebration Confetti Layer -->
+        <div id="celebration-layer" class="absolute inset-0 pointer-events-none z-40 overflow-hidden rounded-[24px]"></div>
+      </div>
+    </div>
+
+    <!-- BOTTOM ACTION BUTTONS -->
+    <div class="w-full max-w-lg flex items-center justify-center gap-3 pb-1 shrink-0 z-10">
+      <button id="btn-restart-maze" type="button" class="btn-3d btn-rose rounded-2xl px-4 sm:px-6 py-2.5 min-h-[50px] font-bold text-sm sm:text-base flex items-center gap-1.5">
+        <span>🔄</span>
+        <span>Restart Maze</span>
+      </button>
+      <button id="btn-hint" type="button" class="btn-3d btn-amber rounded-2xl px-4 sm:px-6 py-2.5 min-h-[50px] font-bold text-sm sm:text-base flex items-center gap-1.5">
+        <span>💡</span>
+        <span>Next Step Hint</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       START / ROLE SELECTOR OVERLAY
+       ========================================================= -->
+  <div id="start-overlay" class="fixed inset-0 z-50 bg-sky-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-[32px] border-4 border-sky-300 shadow-2xl w-full max-w-lg p-5 sm:p-6 flex flex-col items-center text-center animate-pop-in max-h-[95dvh] overflow-y-auto">
+      <div class="text-4xl sm:text-5xl mb-1">🐶🗺️👩</div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-sky-900 tracking-tight">Pet Word Maze</h1>
+      <p class="text-slate-600 text-xs sm:text-sm mt-1 mb-3 font-bold">
+        Listen to the Question &amp; Answer on the Smartboard, then navigate the blank maze on your iPad!
+      </p>
+
+      <!-- ROLE SWITCHER -->
+      <div class="w-full grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl border-2 border-slate-200 mb-4">
+        <button id="role-student-btn" type="button" class="btn-3d rounded-xl py-2.5 px-2 font-extrabold text-sm sm:text-base bg-sky-500 text-white shadow-sm">
+          📱 Student (iPad)
+        </button>
+        <button id="role-teacher-btn" type="button" class="btn-3d rounded-xl py-2.5 px-2 font-extrabold text-sm sm:text-base text-slate-600 hover:bg-white/70">
+          📺 Teacher (Smartboard)
+        </button>
+      </div>
+
+      <!-- STUDENT SETUP PANEL -->
+      <div id="student-setup-panel" class="w-full flex flex-col gap-3 text-left">
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Classroom Join (Optional)</span>
+            <span id="sync-status-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800">Connecting...</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="input-student-name" type="text" maxlength="18" placeholder="Your Name (or auto)" class="w-full rounded-xl border-2 border-sky-300 bg-white px-3 py-2 font-bold text-sm text-slate-800 focus:outline-none focus:border-sky-500" />
+            <input id="input-student-code" type="text" maxlength="6" placeholder="Class Code (e.g. DOG4)" class="w-full rounded-xl border-2 border-sky-300 bg-white px-3 py-2 font-extrabold uppercase tracking-wider text-sm text-slate-800 focus:outline-none focus:border-sky-500" />
+          </div>
+          <p class="text-[11px] text-slate-500 font-semibold leading-snug">
+            Leave Class Code blank for <strong>Solo Practice</strong>, or enter/scan your teacher's QR code for the <strong>Blank iPad Maze</strong>.
+          </p>
+        </div>
+
+        <!-- Solo Mode Selector -->
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-sky-800 mb-1">Solo Practice Focus</label>
+          <div id="mode-selector" class="grid grid-cols-3 gap-2">
+            <button type="button" data-mode="mix" class="mode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-3 bg-sky-500 text-white border-sky-700 shadow-[0_3px_0_#0369a1]">🎲 Mix All</button>
+            <button type="button" data-mode="questions" class="mode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-sky-50 text-sky-800 border-sky-200">❓ Questions</button>
+            <button type="button" data-mode="answers" class="mode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-sky-50 text-sky-800 border-sky-200">💬 Answers</button>
+          </div>
+        </div>
+
+        <!-- Difficulty Selector -->
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-sky-800 mb-1">Maze Helper</label>
+          <div id="diff-selector" class="grid grid-cols-2 gap-2">
+            <button type="button" data-diff="easy" class="diff-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-3 bg-emerald-500 text-white border-emerald-700 shadow-[0_3px_0_#15803d]">⭐ Easy (Step Glow)</button>
+            <button type="button" data-diff="challenge" class="diff-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-emerald-50 text-emerald-800 border-emerald-200">🔥 Challenge (No Glow)</button>
+          </div>
+        </div>
+
+        <button id="btn-start-game" type="button" class="btn-3d btn-green w-full rounded-2xl py-3.5 mt-1 font-extrabold text-lg sm:text-xl flex items-center justify-center gap-2 min-h-[56px]">
+          <span>▶</span>
+          <span>Start Maze!</span>
+        </button>
+      </div>
+
+      <!-- TEACHER SETUP PANEL -->
+      <div id="teacher-setup-panel" class="hidden w-full flex-col gap-3 text-left">
+        <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-3 flex items-center justify-between gap-3">
+          <div class="flex-1 flex flex-col gap-2">
+            <label class="text-xs font-extrabold uppercase tracking-wider text-purple-800">Class Code &amp; Live QR</label>
+            <div class="flex items-center gap-2">
+              <input id="input-teacher-code" type="text" maxlength="6" class="w-28 rounded-xl border-2 border-purple-300 bg-white px-3 py-2 font-extrabold uppercase tracking-widest text-base text-purple-900 text-center focus:outline-none focus:border-purple-500" />
+              <button id="btn-gen-code" type="button" class="btn-3d btn-purple rounded-xl px-3 py-2 font-bold text-sm">🎲 New</button>
+            </div>
+            <p class="text-[11px] text-purple-700 font-semibold leading-snug">
+              Students scan this QR code on their iPads to join with zero typing!
+            </p>
+          </div>
+          <div id="setup-qr-preview" class="qr-box bg-white p-1.5 rounded-xl border-2 border-purple-200 shadow-sm shrink-0 min-w-[116px] min-h-[116px] flex items-center justify-center"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-purple-800 mb-1">Smartboard Round Focus</label>
+          <div id="teacher-mode-selector" class="grid grid-cols-3 gap-2">
+            <button type="button" data-tmode="mix" class="tmode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-3 bg-purple-600 text-white border-purple-800 shadow-[0_3px_0_#5b21b6]">🎲 Mix All</button>
+            <button type="button" data-tmode="questions" class="tmode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-purple-50 text-purple-900 border-purple-200">❓ Questions</button>
+            <button type="button" data-tmode="answers" class="tmode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-purple-50 text-purple-900 border-purple-200">💬 Answers</button>
+          </div>
+        </div>
+
+        <button id="btn-open-smartboard" type="button" class="btn-3d btn-purple w-full rounded-2xl py-3.5 mt-1 font-extrabold text-lg sm:text-xl flex items-center justify-center gap-2 min-h-[56px]">
+          <span>📺</span>
+          <span>Launch Smartboard Class</span>
+        </button>
+      </div>
+
+      <div class="mt-3 text-[10px] text-slate-400 font-semibold">
+        Device ID: <span id="display-user-id">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       END-OF-GAME CELEBRATION OVERLAY (SOLO MODE)
+       ========================================================= -->
+  <div id="end-overlay" class="fixed inset-0 z-50 bg-sky-950/65 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-[32px] border-4 border-amber-300 shadow-2xl w-full max-w-xl p-6 flex flex-col items-center text-center animate-pop-in max-h-[92dvh] overflow-y-auto">
+      <div class="text-5xl mb-2">🎉🏆🎉</div>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600">Maze Master!</h2>
+      <p class="text-slate-600 text-base font-bold mt-1 mb-4">
+        You guided all 10 pets through the word maze!
+      </p>
+      <div id="reunited-grid" class="w-full grid grid-cols-5 gap-2 bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 mb-5"></div>
+      <button id="btn-play-again" type="button" class="btn-3d btn-green w-full max-w-xs rounded-2xl py-3.5 font-extrabold text-xl flex items-center justify-center gap-2 min-h-[54px]">
+        <span>🔁</span>
+        <span>Play Again</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TEACHER SMARTBOARD DASHBOARD (FULL WORD MAZE + AUDIO + CHECK-INS)
+       ========================================================= -->
+  <div id="teacher-dashboard" class="fixed inset-0 z-40 hidden flex-col bg-gradient-to-br from-indigo-50 via-sky-50 to-emerald-50 overflow-hidden">
+    <!-- Smartboard Header -->
+    <header class="w-full px-3 sm:px-5 py-2.5 bg-white border-b-4 border-indigo-200 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-sm">
+      <div class="flex items-center gap-2">
+        <button id="btn-teacher-back" type="button" class="btn-3d bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-800 rounded-2xl px-3 py-2 font-bold text-sm sm:text-base">
+          🏠 Menu
+        </button>
+        <div class="flex flex-col leading-tight">
+          <span class="text-indigo-950 font-extrabold text-base sm:text-xl">📺 Pet Word Maze Smartboard</span>
+          <span id="sb-round-label" class="text-xs sm:text-sm font-bold text-indigo-600">Round 1 of 10</span>
+        </div>
+      </div>
+
+      <!-- Class Code & Show QR Button -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 bg-purple-100 border-2 border-purple-400 rounded-2xl px-3 py-1.5">
+          <span class="text-xs font-bold text-purple-800 uppercase">Code:</span>
+          <span id="smartboard-code" class="text-lg sm:text-xl font-extrabold tracking-widest text-purple-950">DOG4</span>
+        </div>
+        <button id="btn-show-qr" type="button" class="btn-3d btn-purple rounded-2xl px-3.5 py-2 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+          <span>📱</span>
+          <span>Show QR</span>
+        </button>
+      </div>
+
+      <!-- Live Sync Badge, Summary & Clear -->
+      <div class="flex items-center gap-2">
+        <div id="sb-sync-badge" class="hidden sm:flex items-center gap-1.5 bg-sky-100 border-2 border-sky-300 text-sky-900 font-bold rounded-2xl px-3 py-2 text-xs sm:text-sm">
+          <span>🟡</span>
+          <span>Connecting...</span>
+        </div>
+        <div id="smartboard-summary" class="bg-emerald-100 border-2 border-emerald-400 text-emerald-900 font-extrabold rounded-2xl px-3.5 py-2 text-sm sm:text-base">
+          0 / 0 Finished
+        </div>
+        <button id="btn-teacher-clear" type="button" class="btn-3d btn-rose rounded-2xl px-3 py-2 font-bold text-sm sm:text-base" title="Clear Student List">
+          🧹 Clear
+        </button>
+      </div>
+    </header>
+
+    <!-- Smartboard Body: Left = Audio + Full Word Maze, Right = Live Student Check-Ins -->
+    <div class="flex-1 w-full p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 min-h-0 overflow-hidden">
+
+      <!-- LEFT COLUMN (7 cols): Audio Controls + Full Word Maze -->
+      <section class="lg:col-span-7 bg-white rounded-[28px] border-4 border-sky-200 shadow-lg p-3 sm:p-4 flex flex-col items-center justify-between gap-2.5 min-h-0 overflow-hidden">
+        <!-- Top Prompt Bar -->
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="sb-type-badge" class="px-3.5 py-1.5 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-purple-100 border-purple-400 text-purple-900 flex items-center gap-1.5">
+              <span id="sb-type-icon">❓</span>
+              <span id="sb-type-label">Find the QUESTION (?)</span>
+            </div>
+            <div id="sb-pet-cue" class="px-3.5 py-1.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+              <span>🐶</span>
+              <span>dog</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-slate-50 border-2 border-slate-200 rounded-2xl px-2 py-1">
+            <div id="sb-pill-q" class="px-2.5 py-0.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs sm:text-sm transition-all">🗣️ Question</div>
+            <div id="sb-pill-a" class="px-2.5 py-0.5 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-bold text-xs sm:text-sm transition-all">💬 Answer</div>
+          </div>
+        </div>
+
+        <!-- Optional Revealed Dialogue Text -->
+        <div id="sb-dialogue-box" class="hidden w-full bg-amber-50 border-2 border-amber-300 rounded-2xl px-4 py-2 text-center shrink-0">
+          <div id="sb-dialogue-q" class="text-sm sm:text-base font-extrabold text-purple-900"></div>
+          <div id="sb-dialogue-a" class="text-sm sm:text-base font-extrabold text-emerald-800"></div>
+        </div>
+
+        <!-- FULL WORD MAZE ON SMARTBOARD -->
+        <div class="flex-1 w-full flex items-center justify-center min-h-0">
+          <div class="bg-sky-50 border-4 border-sky-300 rounded-[24px] p-2.5 sm:p-3 aspect-square h-full max-h-[min(54dvh,450px)] max-w-full flex items-center justify-center shadow-inner">
+            <div id="sb-maze-grid" class="w-full h-full grid gap-2">
+              <!-- Smartboard word tiles injected by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio & Round Action Bar -->
+        <div class="w-full flex flex-wrap items-center justify-center gap-2 shrink-0">
+          <button id="btn-sb-listen" type="button" class="btn-3d btn-blue rounded-2xl px-4 py-2.5 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+            <span>🔊</span>
+            <span>Play Dialogue</span>
+          </button>
+          <button id="btn-sb-slow" type="button" class="btn-3d btn-teal rounded-2xl px-3.5 py-2.5 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+            <span>🐢</span>
+            <span>Slow</span>
+          </button>
+          <button id="btn-sb-toggle-text" type="button" class="btn-3d btn-amber rounded-2xl px-3.5 py-2.5 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+            <span>👀</span>
+            <span>Show Text</span>
+          </button>
+          <button id="btn-sb-toggle-path" type="button" class="btn-3d bg-emerald-100 hover:bg-emerald-200 border-3 border-emerald-500 text-emerald-900 shadow-[0_4px_0_#059669] rounded-2xl px-3.5 py-2.5 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+            <span>🗺️</span>
+            <span>Show Path</span>
+          </button>
+          <button id="btn-sb-next" type="button" class="btn-3d btn-green rounded-2xl px-5 py-2.5 font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+            <span>Next Round</span>
+            <span>➡️</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (5 cols): Live Student iPad Check-Ins -->
+      <section class="lg:col-span-5 bg-white rounded-[28px] border-4 border-indigo-200 shadow-lg p-3 sm:p-4 flex flex-col min-h-0 overflow-hidden">
+        <div class="flex items-center justify-between mb-2 shrink-0">
+          <h2 class="text-base sm:text-lg font-extrabold text-indigo-950 flex items-center gap-1.5">
+            <span>📱</span>
+            <span>Student iPads</span>
+          </h2>
+          <span class="text-xs font-bold text-slate-500">Auto-updates live</span>
+        </div>
+
+        <!-- Empty State with Inline QR Code -->
+        <div id="smartboard-empty" class="flex-1 flex flex-col items-center justify-center text-center p-4 bg-indigo-50/70 rounded-2xl border-2 border-dashed border-indigo-300">
+          <div id="smartboard-inline-qr" class="qr-box bg-white p-2.5 rounded-2xl border-2 border-indigo-200 shadow-md mb-3"></div>
+          <p class="text-indigo-950 font-extrabold text-base sm:text-lg">Scan QR to Join on iPad!</p>
+          <p class="text-slate-600 font-bold text-xs sm:text-sm mt-1">
+            Or enter Class Code: <span id="smartboard-empty-code" class="text-purple-700 font-extrabold tracking-widest">DOG4</span>
+          </p>
+        </div>
+
+        <!-- Connected Student Cards Grid -->
+        <div id="smartboard-grid" class="hidden flex-1 overflow-y-auto grid-cols-2 gap-2.5 content-start pr-1">
+          <!-- Student status cards injected by JS -->
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       LARGE CLASSROOM QR CODE MODAL
+       ========================================================= -->
+  <div id="qr-modal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-[32px] border-4 border-purple-300 shadow-2xl w-full max-w-md p-6 flex flex-col items-center text-center animate-pop-in">
+      <div class="w-full flex items-center justify-between mb-2">
+        <span class="text-lg font-extrabold text-purple-950">📱 Scan with iPad Camera</span>
+        <button id="btn-close-qr" type="button" class="btn-3d bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 rounded-xl w-10 h-10 font-extrabold text-slate-700">✕</button>
+      </div>
+
+      <div id="qr-modal-box" class="qr-box bg-white p-3 rounded-2xl border-4 border-purple-200 shadow-md my-2 min-w-[248px] min-h-[248px] flex items-center justify-center"></div>
+
+      <div class="bg-purple-100 border-2 border-purple-300 rounded-2xl px-5 py-1.5 my-2">
+        <span class="text-xs font-bold text-purple-700 uppercase mr-2">Class Code:</span>
+        <span id="qr-modal-code" class="text-2xl font-extrabold tracking-widest text-purple-950">DOG4</span>
+      </div>
+
+      <div class="w-full mt-2 text-left">
+        <label for="qr-url-input" class="block text-xs font-extrabold text-slate-600 mb-1">Join Link (paste your hosted URL to update QR):</label>
+        <div class="flex items-center gap-2">
+          <input id="qr-url-input" type="text" class="flex-1 rounded-xl border-2 border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-purple-500" />
+          <button id="btn-copy-qr-link" type="button" class="btn-3d btn-blue rounded-xl px-3 py-2 text-xs font-extrabold whitespace-nowrap">📋 Copy</button>
+        </div>
+        <p id="qr-preview-note" class="hidden text-[11px] text-amber-700 font-bold mt-1.5 leading-snug">
+          Note: Preview mode uses a sample link. Host this HTML file (e.g. GitHub Pages or Netlify) so real iPads can open it!
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       GAME ENGINE, INLINE SVGS, AUDIO & LIVE SYNC
+       ========================================================= -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, setDoc, deleteDoc, collection, query, where, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+    import { getDatabase, ref as dbRef, set as dbSet, remove as dbRemove, onValue } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+
+    /* =====================================================================
+       🔥 EASY FIREBASE SETUP — PASTE YOUR EXISTING FIREBASE CONFIG BELOW
+       - If you include "databaseURL", it automatically uses your Firebase
+         Realtime Database under "pet_word_maze/$room" (no Auth needed!).
+       - Otherwise it uses Cloud Firestore (with Anonymous Auth).
+       ===================================================================== */
+    const MY_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      databaseURL: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    (() => {
+      'use strict';
+
+      /* ---------------------------------------------------------
+         1. PET & FAMILY DATA (6 PETS ONLY + INLINE SVGS)
+         --------------------------------------------------------- */
+      const PETS = [
+        {
+          id: 'dog', name: 'dog', label: 'Dog', emoji: '🐶',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><ellipse cx="26" cy="54" rx="14" ry="24" fill="#92400e" transform="rotate(14 26 54)"/><ellipse cx="94" cy="54" rx="14" ry="24" fill="#92400e" transform="rotate(-14 94 54)"/><circle cx="60" cy="64" r="36" fill="#d97706"/><ellipse cx="60" cy="76" rx="22" ry="17" fill="#fef3c7"/><circle cx="46" cy="56" r="5.5" fill="#1e293b"/><circle cx="74" cy="56" r="5.5" fill="#1e293b"/><ellipse cx="60" cy="68" rx="8" ry="6" fill="#1e293b"/><path d="M52 78 Q60 85 68 78" fill="none" stroke="#78350f" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="60" cy="86" rx="6" ry="7" fill="#fb7185"/></svg>`
+        },
+        {
+          id: 'cat', name: 'cat', label: 'Cat', emoji: '🐱',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><polygon points="24,52 34,18 56,40" fill="#f97316"/><polygon points="96,52 86,18 64,40" fill="#f97316"/><circle cx="60" cy="68" r="35" fill="#fb923c"/><circle cx="46" cy="62" r="5.5" fill="#1e293b"/><circle cx="74" cy="62" r="5.5" fill="#1e293b"/><polygon points="55,70 65,70 60,76" fill="#f43f5e"/><path d="M51 80 Q55 85 60 79 Q65 85 69 80" fill="none" stroke="#7c2d12" stroke-width="3" stroke-linecap="round"/></svg>`
+        },
+        {
+          id: 'bird', name: 'bird', label: 'Bird', emoji: '🐦',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><ellipse cx="60" cy="68" rx="34" ry="30" fill="#38bdf8"/><ellipse cx="32" cy="72" rx="16" ry="11" fill="#0284c7" transform="rotate(-20 32 72)"/><ellipse cx="88" cy="72" rx="16" ry="11" fill="#0284c7" transform="rotate(20 88 72)"/><ellipse cx="60" cy="78" rx="22" ry="16" fill="#e0f2fe"/><circle cx="48" cy="56" r="5.5" fill="#1e293b"/><circle cx="72" cy="56" r="5.5" fill="#1e293b"/><polygon points="53,64 67,64 60,76" fill="#f59e0b"/></svg>`
+        },
+        {
+          id: 'fish', name: 'fish', label: 'Fish', emoji: '🐠',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><polygon points="26,64 8,42 8,86" fill="#fb923c"/><ellipse cx="66" cy="64" rx="38" ry="28" fill="#f97316"/><path d="M54 37 Q62 64 54 91" fill="none" stroke="#ffffff" stroke-width="7"/><path d="M74 39 Q82 64 74 89" fill="none" stroke="#ffffff" stroke-width="7"/><circle cx="86" cy="58" r="6" fill="#ffffff"/><circle cx="88" cy="58" r="3.5" fill="#1e293b"/></svg>`
+        },
+        {
+          id: 'turtle', name: 'turtle', label: 'Turtle', emoji: '🐢',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><ellipse cx="38" cy="88" rx="11" ry="8" fill="#4ade80"/><ellipse cx="76" cy="88" rx="11" ry="8" fill="#4ade80"/><circle cx="96" cy="66" r="16" fill="#4ade80"/><circle cx="101" cy="62" r="3.5" fill="#1e293b"/><path d="M22 76 C22 40 88 40 88 76 Z" fill="#15803d" stroke="#14532d" stroke-width="3"/><ellipse cx="55" cy="78" rx="35" ry="9" fill="#bbf7d0"/></svg>`
+        },
+        {
+          id: 'rabbit', name: 'rabbit', label: 'Rabbit', emoji: '🐰',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><ellipse cx="44" cy="30" rx="11" ry="26" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" transform="rotate(-8 44 30)"/><ellipse cx="44" cy="32" rx="6" ry="18" fill="#fbcfe8" transform="rotate(-8 44 32)"/><ellipse cx="76" cy="30" rx="11" ry="26" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" transform="rotate(8 76 30)"/><ellipse cx="76" cy="32" rx="6" ry="18" fill="#fbcfe8" transform="rotate(8 76 32)"/><circle cx="60" cy="72" r="33" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.5"/><circle cx="47" cy="66" r="5" fill="#1e293b"/><circle cx="73" cy="66" r="5" fill="#1e293b"/><ellipse cx="60" cy="74" rx="5.5" ry="4" fill="#f472b6"/></svg>`
+        }
+      ];
+
+      const FAMILY_MEMBERS = [
+        { label: 'Mom', emoji: '👩' },
+        { label: 'Dad', emoji: '👨' },
+        { label: 'Sister', emoji: '👧' },
+        { label: 'Brother', emoji: '👦' },
+        { label: 'Grandma', emoji: '👵' },
+        { label: 'Grandpa', emoji: '👴' }
+      ];
+
+      const DISTRACTOR_POOL = [
+        'Do', 'you', 'have', 'a', 'Yes,', 'No,', 'I', 'do.', "don't.",
+        'dog?', 'cat?', 'bird?', 'fish?', 'turtle?', 'rabbit?',
+        'dog.', 'cat.', 'bird.', 'fish.', 'turtle.', 'rabbit.'
+      ];
+
+      /* ---------------------------------------------------------
+         2. AUDIO ENGINE (WEB AUDIO SFX + WEB SPEECH DIALOGUE)
+         --------------------------------------------------------- */
+      let audioCtx = null;
+      let isMuted = false;
+      let dialogueTimer = null;
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        return audioCtx;
+      }
+
+      function unlockAudio() {
+        try {
+          const ctx = getAudioContext();
+          if (ctx && ctx.state === 'suspended') ctx.resume();
+          if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+        } catch (e) {}
+      }
+
+      function playStepSound(stepNum = 1) {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') ctx.resume();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const freq = 310 + stepNum * 42;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.18, ctx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.1);
+        } catch (e) {}
+      }
+
+      function playOopsSound() {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') ctx.resume();
+          const now = ctx.currentTime;
+          [240, 180].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+            gain.gain.setValueAtTime(0.1, now + idx * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.13);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.11);
+            osc.stop(now + idx * 0.11 + 0.14);
+          });
+        } catch (e) {}
+      }
+
+      function playSuccessFanfare() {
+        if (isMuted) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') ctx.resume();
+          const now = ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.08;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.16, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.26);
+          });
+        } catch (e) {}
+      }
+
+      function clearSpeakingIndicators() {
+        if (dialogueTimer) {
+          clearTimeout(dialogueTimer);
+          dialogueTimer = null;
+        }
+        ['pill-speaking-q', 'pill-speaking-a', 'sb-pill-q', 'sb-pill-a'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.remove('speaking-pill-active');
+        });
+      }
+
+      function stopSpeech() {
+        clearSpeakingIndicators();
+        try {
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        } catch (e) {}
+      }
+
+      function getPreferredVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices();
+        return voices.find(v => v.lang.startsWith('en-US') && (v.name.includes('Samantha') || v.name.includes('Google') || v.name.includes('Natural')))
+          || voices.find(v => v.lang.startsWith('en'))
+          || null;
+      }
+
+      function speakDialogue(questionText, answerText, rate = 0.92, target = 'student') {
+        if (isMuted) return;
+        stopSpeech();
+        try {
+          if (!('speechSynthesis' in window)) return;
+          const voice = getPreferredVoice();
+          const pillQ = document.getElementById(target === 'smartboard' ? 'sb-pill-q' : 'pill-speaking-q');
+          const pillA = document.getElementById(target === 'smartboard' ? 'sb-pill-a' : 'pill-speaking-a');
+
+          const utterQ = new SpeechSynthesisUtterance(questionText);
+          utterQ.lang = 'en-US';
+          utterQ.rate = rate;
+          utterQ.pitch = 1.12;
+          if (voice) utterQ.voice = voice;
+
+          const utterA = new SpeechSynthesisUtterance(answerText);
+          utterA.lang = 'en-US';
+          utterA.rate = rate;
+          utterA.pitch = 0.96;
+          if (voice) utterA.voice = voice;
+
+          utterQ.onstart = () => {
+            if (pillQ) pillQ.classList.add('speaking-pill-active');
+            if (pillA) pillA.classList.remove('speaking-pill-active');
+          };
+          utterQ.onend = () => {
+            if (pillQ) pillQ.classList.remove('speaking-pill-active');
+            dialogueTimer = setTimeout(() => {
+              if (!isMuted) window.speechSynthesis.speak(utterA);
+            }, 450);
+          };
+          utterA.onstart = () => {
+            if (pillA) pillA.classList.add('speaking-pill-active');
+          };
+          utterA.onend = () => {
+            if (pillA) pillA.classList.remove('speaking-pill-active');
+          };
+          utterQ.onerror = clearSpeakingIndicators;
+          utterA.onerror = clearSpeakingIndicators;
+
+          window.speechSynthesis.speak(utterQ);
+        } catch (e) {}
+      }
+
+      /* ---------------------------------------------------------
+         3. MAZE PATH & ROUND GENERATOR
+         --------------------------------------------------------- */
+      const TOTAL_ROUNDS = 10;
+
+      function generateClassCode() {
+        const words = ['DOG', 'CAT', 'PET', 'FSH', 'BRD', 'RBT', 'TRT'];
+        const prefix = words[Math.floor(Math.random() * words.length)];
+        const digit = Math.floor(2 + Math.random() * 8);
+        return `${prefix}${digit}`;
+      }
+
+      function findMazePath(size, targetLength) {
+        const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+        const visited = Array.from({ length: size }, () => Array(size).fill(false));
+        const path = [];
+
+        function dfs(r, c) {
+          path.push({ r, c });
+          visited[r][c] = true;
+
+          if (path.length === targetLength) {
+            if (r === size - 1 && c === size - 1) return true;
+            visited[r][c] = false;
+            path.pop();
+            return false;
+          }
+
+          const remaining = targetLength - path.length;
+          const dist = Math.abs(size - 1 - r) + Math.abs(size - 1 - c);
+          if (dist > remaining || (remaining - dist) % 2 !== 0) {
+            visited[r][c] = false;
+            path.pop();
+            return false;
+          }
+
+          const shuffledDirs = [...dirs].sort(() => Math.random() - 0.5);
+          for (const [dr, dc] of shuffledDirs) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < size && nc >= 0 && nc < size && !visited[nr][nc]) {
+              if (nr === size - 1 && nc === size - 1 && path.length + 1 !== targetLength) continue;
+              if (dfs(nr, nc)) return true;
+            }
+          }
+
+          visited[r][c] = false;
+          path.pop();
+          return false;
+        }
+
+        if (dfs(0, 0)) return path;
+        return null;
+      }
+
+      function buildMazeForWords(words) {
+        const totalPathLen = words.length + 2;
+        const size = words.length <= 3 ? 3 : (words.length <= 5 ? 4 : 5);
+
+        let path = null;
+        for (let attempt = 0; attempt < 25 && !path; attempt++) {
+          path = findMazePath(size, totalPathLen);
+        }
+
+        if (!path) {
+          path = [];
+          for (let c = 0; c < size; c++) path.push({ r: 0, c });
+          for (let r = 1; r < size; r++) path.push({ r, c: size - 1 });
+        }
+
+        const grid = Array.from({ length: size }, (_, r) =>
+          Array.from({ length: size }, (_, c) => ({ r, c, text: '', isStart: false, isEnd: false, pathIdx: -1 }))
+        );
+
+        path.forEach((pt, idx) => {
+          const cell = grid[pt.r][pt.c];
+          cell.pathIdx = idx;
+          if (idx === 0) {
+            cell.isStart = true;
+            cell.text = 'START';
+          } else if (idx === path.length - 1) {
+            cell.isEnd = true;
+            cell.text = 'END';
+          } else {
+            cell.text = words[idx - 1];
+          }
+        });
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (grid[r][c].pathIdx !== -1) continue;
+            const forbidden = new Set();
+            [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([dr, dc]) => {
+              const nr = r + dr;
+              const nc = c + dc;
+              if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+                const neighbor = grid[nr][nc];
+                if (neighbor.pathIdx >= 0 && neighbor.pathIdx + 1 < path.length - 1) {
+                  forbidden.add(words[neighbor.pathIdx]);
+                }
+              }
+            });
+
+            const choices = DISTRACTOR_POOL.filter(w => !forbidden.has(w));
+            grid[r][c].text = choices[Math.floor(Math.random() * choices.length)] || 'have';
+          }
+        }
+
+        return { size, grid, path };
+      }
+
+      function generateRoundsForMode(mode) {
+        const rounds = [];
+        for (let i = 0; i < TOTAL_ROUNDS; i++) {
+          const actualPet = PETS[Math.floor(Math.random() * PETS.length)];
+          const family = FAMILY_MEMBERS[i % FAMILY_MEMBERS.length];
+          const isYesDialogue = (i % 2 === 0);
+
+          let askedPet = actualPet;
+          if (!isYesDialogue) {
+            const others = PETS.filter(p => p.id !== actualPet.id);
+            askedPet = others[Math.floor(Math.random() * others.length)];
+          }
+
+          const questionText = `Do you have a ${askedPet.name}?`;
+          const answerText = isYesDialogue
+            ? 'Yes, I do.'
+            : `No, I don't. I have a ${actualPet.name}.`;
+
+          let buildTarget = 'answer';
+          if (mode === 'questions') buildTarget = 'question';
+          else if (mode === 'answers') buildTarget = 'answer';
+          else buildTarget = (i % 3 === 0) ? 'question' : 'answer';
+
+          let targetWords = [];
+          let targetDisplayText = '';
+
+          if (buildTarget === 'question') {
+            targetWords = ['Do', 'you', 'have', 'a', `${askedPet.name}?`];
+            targetDisplayText = questionText;
+          } else if (isYesDialogue) {
+            targetWords = ['Yes,', 'I', 'do.'];
+            targetDisplayText = answerText;
+          } else {
+            targetWords = ['No,', 'I', "don't.", 'I', 'have', 'a', `${actualPet.name}.`];
+            targetDisplayText = answerText;
+          }
+
+          const maze = buildMazeForWords(targetWords);
+
+          rounds.push({
+            pet: actualPet,
+            askedPet,
+            isYesDialogue,
+            family,
+            buildTarget,
+            questionText,
+            answerText,
+            targetDisplayText,
+            targetWords,
+            maze
+          });
+        }
+        return rounds;
+      }
+
+      /* ---------------------------------------------------------
+         4. STATE & DOM REFERENCES
+         --------------------------------------------------------- */
+      const state = {
+        mode: 'mix',
+        difficulty: 'easy',
+        rounds: [],
+        currentIndex: 0,
+        visitedPath: [],
+        hintCell: null,
+        isAnimating: false,
+        reunitedList: [],
+        roomCode: '',
+        studentName: '',
+        isWholeClassStudent: false,
+
+        teacherMode: 'mix',
+        teacherRoomCode: generateClassCode(),
+        teacherRounds: [],
+        teacherRoundIndex: 0,
+        sbShowText: false,
+        sbShowPath: false,
+        customBaseUrl: ''
+      };
+
+      const elStarBar = document.getElementById('star-bar');
+      const elRoundCounter = document.getElementById('round-counter');
+      const elLiveSyncPill = document.getElementById('live-sync-pill');
+      const elLiveSyncText = document.getElementById('live-sync-text');
+      const elStudentAudioBar = document.getElementById('student-audio-bar');
+      const elClassIpadBanner = document.getElementById('class-ipad-banner');
+      const elTypeBadge = document.getElementById('type-badge');
+      const elTypeIcon = document.getElementById('type-icon');
+      const elTypeLabel = document.getElementById('type-label');
+      const elPetHintChip = document.getElementById('pet-hint-chip');
+      const elFeedback = document.getElementById('feedback-banner');
+      const elSentenceTrail = document.getElementById('sentence-trail');
+      const elMazeGrid = document.getElementById('maze-grid');
+      const elIpadWaitOverlay = document.getElementById('ipad-wait-overlay');
+      const elIpadWaitIcon = document.getElementById('ipad-wait-icon');
+      const elIpadWaitTitle = document.getElementById('ipad-wait-title');
+      const elIpadWaitSub = document.getElementById('ipad-wait-sub');
+      const elBtnRetrySync = document.getElementById('btn-retry-sync');
+      const elCelebration = document.getElementById('celebration-layer');
+
+      const elStartOverlay = document.getElementById('start-overlay');
+      const elEndOverlay = document.getElementById('end-overlay');
+      const elReunitedGrid = document.getElementById('reunited-grid');
+      const elRoleStudentBtn = document.getElementById('role-student-btn');
+      const elRoleTeacherBtn = document.getElementById('role-teacher-btn');
+      const elStudentSetupPanel = document.getElementById('student-setup-panel');
+      const elTeacherSetupPanel = document.getElementById('teacher-setup-panel');
+      const elInputStudentName = document.getElementById('input-student-name');
+      const elInputStudentCode = document.getElementById('input-student-code');
+      const elInputTeacherCode = document.getElementById('input-teacher-code');
+      const elSyncStatusBadge = document.getElementById('sync-status-badge');
+      const elDisplayUserId = document.getElementById('display-user-id');
+
+      const elTeacherDashboard = document.getElementById('teacher-dashboard');
+      const elSbRoundLabel = document.getElementById('sb-round-label');
+      const elSmartboardCode = document.getElementById('smartboard-code');
+      const elSmartboardEmptyCode = document.getElementById('smartboard-empty-code');
+      const elSmartboardSummary = document.getElementById('smartboard-summary');
+      const elSbSyncBadge = document.getElementById('sb-sync-badge');
+      const elSmartboardEmpty = document.getElementById('smartboard-empty');
+      const elSmartboardGrid = document.getElementById('smartboard-grid');
+      const elSbTypeBadge = document.getElementById('sb-type-badge');
+      const elSbTypeIcon = document.getElementById('sb-type-icon');
+      const elSbTypeLabel = document.getElementById('sb-type-label');
+      const elSbPetCue = document.getElementById('sb-pet-cue');
+      const elSbDialogueBox = document.getElementById('sb-dialogue-box');
+      const elSbDialogueQ = document.getElementById('sb-dialogue-q');
+      const elSbDialogueA = document.getElementById('sb-dialogue-a');
+      const elSbMazeGrid = document.getElementById('sb-maze-grid');
+      const elBtnSbToggleText = document.getElementById('btn-sb-toggle-text');
+      const elBtnSbTogglePath = document.getElementById('btn-sb-toggle-path');
+
+      const elQrModal = document.getElementById('qr-modal');
+      const elQrUrlInput = document.getElementById('qr-url-input');
+      const elQrPreviewNote = document.getElementById('qr-preview-note');
+
+      /* ---------------------------------------------------------
+         5. LIVE CLASSROOM SYNC (REALTIME DB + FIRESTORE + WSS RELAY)
+         --------------------------------------------------------- */
+      const hasCustomFirebase = Boolean(
+        MY_FIREBASE_CONFIG &&
+        MY_FIREBASE_CONFIG.apiKey &&
+        MY_FIREBASE_CONFIG.projectId
+      );
+      const hasCustomRtdb = Boolean(
+        hasCustomFirebase && MY_FIREBASE_CONFIG.databaseURL
+      );
+      const appId = typeof __app_id !== 'undefined'
+        ? __app_id
+        : (hasCustomFirebase ? MY_FIREBASE_CONFIG.projectId : 'default-app-id');
+      const firebaseConfig = hasCustomFirebase
+        ? MY_FIREBASE_CONFIG
+        : (typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null);
+      const initialAuthToken = (!hasCustomFirebase && typeof __initial_auth_token !== 'undefined')
+        ? __initial_auth_token
+        : null;
+
+      const MQTT_BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+
+      let rtdb = null;
+      let db = null;
+      let auth = null;
+      let currentUser = null;
+      let syncMode = 'offline'; // 'rtdb' | 'cloud' | 'mqtt' | 'offline'
+      let localClientId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `ipad-${Math.random().toString(36).slice(2, 10)}`;
+
+      let unsubscribeTeacher = null;
+      let unsubscribeStudentRoom = null;
+      let knownFinishedSet = new Set();
+      let currentRoomStudentDocs = [];
+      let lastAppliedRoundNonce = null;
+
+      let mqttClient = null;
+      let broadcastCh = null;
+      let currentRoundNonce = Date.now();
+
+      function updateSmartboardSyncBadge(text, tone = 'info') {
+        if (!elSbSyncBadge) return;
+        elSbSyncBadge.className = tone === 'ok'
+          ? 'hidden sm:flex items-center gap-1.5 bg-emerald-100 border-2 border-emerald-400 text-emerald-900 font-bold rounded-2xl px-3 py-2 text-xs sm:text-sm'
+          : tone === 'error'
+            ? 'hidden sm:flex items-center gap-1.5 bg-rose-100 border-2 border-rose-400 text-rose-900 font-bold rounded-2xl px-3 py-2 text-xs sm:text-sm'
+            : 'hidden sm:flex items-center gap-1.5 bg-sky-100 border-2 border-sky-300 text-sky-900 font-bold rounded-2xl px-3 py-2 text-xs sm:text-sm';
+        elSbSyncBadge.textContent = text;
+      }
+
+      function destroyLiveRelay() {
+        try {
+          if (mqttClient) {
+            mqttClient.end(true);
+            mqttClient = null;
+          }
+          if (broadcastCh) {
+            broadcastCh.close();
+            broadcastCh = null;
+          }
+        } catch (e) {}
+      }
+
+      function connectMqttWithFailover(onConnected, onFailed, brokerIndex = 0) {
+        if (typeof window.mqtt === 'undefined' || !window.mqtt.connect) {
+          if (onFailed) onFailed();
+          return;
+        }
+        if (brokerIndex >= MQTT_BROKERS.length) {
+          if (onFailed) onFailed();
+          return;
+        }
+
+        const url = MQTT_BROKERS[brokerIndex];
+        let settled = false;
+
+        try {
+          const client = window.mqtt.connect(url, {
+            clientId: `pwm_${localClientId.slice(0, 10)}_${Math.random().toString(36).slice(2, 6)}`,
+            clean: true,
+            connectTimeout: 5500,
+            reconnectPeriod: 3000,
+            keepalive: 30
+          });
+          mqttClient = client;
+
+          const failoverTimer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              try { client.end(true); } catch (e) {}
+              connectMqttWithFailover(onConnected, onFailed, brokerIndex + 1);
+            }
+          }, 6000);
+
+          client.on('connect', () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(failoverTimer);
+            if (onConnected) onConnected(client);
+          });
+
+          client.on('error', () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(failoverTimer);
+              try { client.end(true); } catch (e) {}
+              connectMqttWithFailover(onConnected, onFailed, brokerIndex + 1);
+            }
+          });
+        } catch (e) {
+          connectMqttWithFailover(onConnected, onFailed, brokerIndex + 1);
+        }
+      }
+
+      async function initLiveSync() {
+        // 1. Firebase Realtime Database (when databaseURL is provided in MY_FIREBASE_CONFIG)
+        if (hasCustomRtdb) {
+          try {
+            const app = initializeApp(MY_FIREBASE_CONFIG);
+            rtdb = getDatabase(app);
+            syncMode = 'rtdb';
+            elSyncStatusBadge.textContent = '🟢 Firebase RTDB Ready';
+            elSyncStatusBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800';
+            elDisplayUserId.textContent = localClientId;
+            return;
+          } catch (err) {
+            console.warn('Realtime DB init error, falling back:', err);
+          }
+        }
+
+        // 2. Cloud Firestore (custom Firestore config or preview environment)
+        if (firebaseConfig) {
+          try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            if (initialAuthToken) {
+              const cred = await signInWithCustomToken(auth, initialAuthToken);
+              currentUser = cred.user;
+            } else {
+              const cred = await signInAnonymously(auth);
+              currentUser = cred.user;
+            }
+
+            syncMode = 'cloud';
+            localClientId = currentUser.uid;
+            elSyncStatusBadge.textContent = hasCustomFirebase ? '🟢 Firebase Connected' : '🟢 Live Sync Ready';
+            elSyncStatusBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800';
+            elDisplayUserId.textContent = localClientId;
+            return;
+          } catch (err) {
+            console.warn('Cloud sync unavailable, switching to WSS Relay:', err);
+          }
+        }
+
+        // 3. Automatic WSS MQTT Relay + Local Tab fallback
+        if (typeof window.mqtt !== 'undefined' || typeof BroadcastChannel !== 'undefined') {
+          syncMode = 'mqtt';
+          elSyncStatusBadge.textContent = '🟢 Live Relay Ready';
+          elSyncStatusBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800';
+        } else {
+          syncMode = 'offline';
+          elSyncStatusBadge.textContent = 'Solo Mode';
+        }
+        elDisplayUserId.textContent = localClientId;
+      }
+
+      function generateAutoStudentName() {
+        const badges = [
+          { emoji: '🐶', label: 'Puppy' },
+          { emoji: '🐱', label: 'Kitty' },
+          { emoji: '🐰', label: 'Bunny' },
+          { emoji: '🐦', label: 'Birdy' },
+          { emoji: '🐠', label: 'Fishy' },
+          { emoji: '🐢', label: 'Turtle' }
+        ];
+        const pick = badges[Math.floor(Math.random() * badges.length)];
+        const num = Math.floor(10 + Math.random() * 89);
+        return `${pick.emoji} ${pick.label} ${num}`;
+      }
+
+      function buildStudentPayload(status, roundObj = null) {
+        return {
+          id: `${state.roomCode}_${localClientId}`,
+          roomCode: state.roomCode,
+          userId: localClientId,
+          studentName: state.studentName || 'Student',
+          currentRound: Math.min(state.currentIndex + 1, TOTAL_ROUNDS),
+          finishedRoundIndex: (status === 'round_done' || status === 'all_done') ? state.currentIndex : -1,
+          completedRounds: status === 'all_done' ? TOTAL_ROUNDS : state.reunitedList.length,
+          totalRounds: TOTAL_ROUNDS,
+          status,
+          lastPetEmoji: roundObj ? roundObj.pet.emoji : '🐾',
+          updatedAt: Date.now()
+        };
+      }
+
+      function applyIncomingRound(parsedRound, incomingIndex, nonce) {
+        if (!parsedRound) return;
+        const roundKey = `${incomingIndex}_${nonce || parsedRound.targetDisplayText}`;
+        if (lastAppliedRoundNonce === roundKey) return;
+        lastAppliedRoundNonce = roundKey;
+
+        state.rounds = [];
+        state.rounds[incomingIndex] = parsedRound;
+        state.currentIndex = incomingIndex;
+        hideIpadWaitOverlay();
+        loadRound();
+        syncStudentProgress('working', parsedRound);
+      }
+
+      function upsertRelayStudentDoc(payload) {
+        if (!payload || !payload.id) return;
+        const idx = currentRoomStudentDocs.findIndex(s => s.id === payload.id);
+        if (idx >= 0) currentRoomStudentDocs[idx] = payload;
+        else currentRoomStudentDocs.push(payload);
+
+        const doneNow = (payload.finishedRoundIndex === state.teacherRoundIndex) || payload.status === 'all_done';
+        const key = `${payload.id}_${state.teacherRoundIndex}`;
+        if (doneNow && !knownFinishedSet.has(key)) {
+          knownFinishedSet.add(key);
+          playStepSound(6);
+        }
+        renderSmartboardStudents(currentRoomStudentDocs);
+      }
+
+      function startMqttTeacher(code) {
+        destroyLiveRelay();
+        updateSmartboardSyncBadge('🟡 Connecting Relay...', 'info');
+
+        if (typeof BroadcastChannel !== 'undefined') {
+          broadcastCh = new BroadcastChannel(`petwordmaze_${code}`);
+          broadcastCh.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg) return;
+            if (msg.type === 'STUDENT_STATUS' && msg.payload) {
+              upsertRelayStudentDoc(msg.payload);
+            } else if (msg.type === 'STUDENT_HELLO') {
+              publishTeacherRound();
+            }
+          };
+        }
+
+        const studentTopic = `petwordmaze/v2/${code}/students/+`;
+        const pingTopic = `petwordmaze/v2/${code}/ping`;
+
+        connectMqttWithFailover(
+          (client) => {
+            updateSmartboardSyncBadge('🟢 Live Sync Ready', 'ok');
+            client.subscribe([studentTopic, pingTopic], { qos: 1 });
+            client.on('message', (topic, message) => {
+              try {
+                const msg = JSON.parse(message.toString());
+                if (topic === pingTopic && msg.type === 'STUDENT_HELLO') {
+                  publishTeacherRound();
+                } else if (topic.startsWith(`petwordmaze/v2/${code}/students/`) && msg.id) {
+                  upsertRelayStudentDoc(msg);
+                }
+              } catch (e) {}
+            });
+            publishTeacherRound();
+          },
+          () => {
+            updateSmartboardSyncBadge(broadcastCh ? '🟡 Local Tabs Only' : '⚠️ Offline', 'error');
+          }
+        );
+
+        publishTeacherRound();
+      }
+
+      function startMqttStudent(code) {
+        destroyLiveRelay();
+        showIpadWaitOverlay('📡', 'Connecting to Smartboard...', `Joining Class ${code}...`);
+
+        if (typeof BroadcastChannel !== 'undefined') {
+          broadcastCh = new BroadcastChannel(`petwordmaze_${code}`);
+          broadcastCh.onmessage = (ev) => {
+            const msg = ev.data;
+            if (msg && msg.type === 'ROUND_UPDATE' && msg.round) {
+              applyIncomingRound(msg.round, msg.roundIndex || 0, msg.nonce);
+            }
+          };
+          broadcastCh.postMessage({ type: 'STUDENT_HELLO', clientId: localClientId });
+        }
+
+        const stateTopic = `petwordmaze/v2/${code}/state`;
+        const pingTopic = `petwordmaze/v2/${code}/ping`;
+
+        connectMqttWithFailover(
+          (client) => {
+            showIpadWaitOverlay(
+              '⏳',
+              `Connected to Class ${code}!`,
+              'Waiting for Teacher to launch or send the maze on the Smartboard...'
+            );
+            client.subscribe(stateTopic, { qos: 1 }, () => {
+              client.publish(pingTopic, JSON.stringify({ type: 'STUDENT_HELLO', clientId: localClientId }), { qos: 0 });
+              syncStudentProgress('working');
+            });
+
+            client.on('message', (topic, message) => {
+              if (topic !== stateTopic) return;
+              try {
+                const msg = JSON.parse(message.toString());
+                if (msg && msg.round) {
+                  applyIncomingRound(msg.round, msg.roundIndex || 0, msg.nonce);
+                }
+              } catch (e) {}
+            });
+          },
+          () => {
+            showIpadWaitOverlay(
+              '📡',
+              'Could Not Reach Live Relay',
+              'Please check your Wi-Fi connection and tap Retry.',
+              true
+            );
+          }
+        );
+      }
+
+      async function syncStudentProgress(status, roundObj = null) {
+        if (!state.roomCode) return;
+        const payload = buildStudentPayload(status, roundObj);
+
+        if (syncMode === 'rtdb' && rtdb) {
+          try {
+            await dbSet(dbRef(rtdb, `pet_word_maze/${state.roomCode}/students/${localClientId}`), payload);
+          } catch (err) {
+            console.warn('RTDB student sync error:', err);
+          }
+        } else if (syncMode === 'cloud' && db && currentUser) {
+          try {
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'maze_class_students', payload.id);
+            await setDoc(ref, payload, { merge: true });
+          } catch (err) {
+            console.warn('Cloud student sync error:', err);
+          }
+        } else if (syncMode === 'mqtt') {
+          if (broadcastCh) {
+            try { broadcastCh.postMessage({ type: 'STUDENT_STATUS', payload }); } catch (e) {}
+          }
+          if (mqttClient && mqttClient.connected) {
+            try {
+              const topic = `petwordmaze/v2/${state.roomCode}/students/${localClientId}`;
+              mqttClient.publish(topic, JSON.stringify(payload), { qos: 1 });
+            } catch (err) {}
+          }
+        }
+      }
+
+      async function publishTeacherRound() {
+        const round = state.teacherRounds[state.teacherRoundIndex];
+        if (!round || !state.teacherRoomCode) return;
+        currentRoundNonce = Date.now();
+
+        if (syncMode === 'rtdb' && rtdb) {
+          try {
+            await dbSet(dbRef(rtdb, `pet_word_maze/${state.teacherRoomCode}/state`), {
+              roomCode: state.teacherRoomCode,
+              roundIndex: state.teacherRoundIndex,
+              roundNonce: currentRoundNonce,
+              totalRounds: TOTAL_ROUNDS,
+              roundDataJson: JSON.stringify(round),
+              updatedAt: currentRoundNonce
+            });
+            updateSmartboardSyncBadge('🟢 Firebase RTDB Ready', 'ok');
+          } catch (err) {
+            console.warn('RTDB publish error:', err);
+            updateSmartboardSyncBadge('⚠️ RTDB Rules Error', 'error');
+          }
+        } else if (syncMode === 'cloud' && db && currentUser) {
+          try {
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'maze_class_rooms', state.teacherRoomCode);
+            await setDoc(ref, {
+              roomCode: state.teacherRoomCode,
+              roundIndex: state.teacherRoundIndex,
+              roundNonce: currentRoundNonce,
+              totalRounds: TOTAL_ROUNDS,
+              roundDataJson: JSON.stringify(round),
+              updatedAt: currentRoundNonce
+            });
+            updateSmartboardSyncBadge('🟢 Cloud Sync Ready', 'ok');
+          } catch (err) {
+            updateSmartboardSyncBadge('⚠️ Sync Error', 'error');
+          }
+        } else if (syncMode === 'mqtt') {
+          const msg = {
+            type: 'ROUND_UPDATE',
+            roundIndex: state.teacherRoundIndex,
+            nonce: currentRoundNonce,
+            round
+          };
+          if (broadcastCh) {
+            try { broadcastCh.postMessage(msg); } catch (e) {}
+          }
+          if (mqttClient && mqttClient.connected) {
+            try {
+              const stateTopic = `petwordmaze/v2/${state.teacherRoomCode}/state`;
+              mqttClient.publish(stateTopic, JSON.stringify(msg), { qos: 1, retain: true });
+            } catch (e) {}
+          }
+        }
+      }
+
+      function subscribeToClassRoom(code) {
+        if (unsubscribeStudentRoom) {
+          unsubscribeStudentRoom();
+          unsubscribeStudentRoom = null;
+        }
+        if (!code) return;
+
+        if (syncMode === 'rtdb' && rtdb) {
+          const roomRef = dbRef(rtdb, `pet_word_maze/${code}/state`);
+          unsubscribeStudentRoom = onValue(roomRef, (snap) => {
+            const data = snap.val();
+            if (!data || !data.roundDataJson) {
+              showIpadWaitOverlay('⏳', 'Waiting for Teacher...', `Connected to Class ${code}. Waiting for Smartboard to launch!`);
+              return;
+            }
+            try {
+              const parsedRound = JSON.parse(data.roundDataJson);
+              applyIncomingRound(parsedRound, typeof data.roundIndex === 'number' ? data.roundIndex : 0, data.roundNonce || data.updatedAt);
+            } catch (e) {}
+          });
+        } else if (syncMode === 'cloud' && db && currentUser) {
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', 'maze_class_rooms', code);
+          unsubscribeStudentRoom = onSnapshot(ref, (snap) => {
+            if (!snap.exists()) {
+              showIpadWaitOverlay('⏳', 'Waiting for Teacher...', `Connected to Class ${code}. Waiting for Smartboard to launch!`);
+              return;
+            }
+            const data = snap.data();
+            if (!data || !data.roundDataJson) return;
+            try {
+              const parsedRound = JSON.parse(data.roundDataJson);
+              applyIncomingRound(parsedRound, typeof data.roundIndex === 'number' ? data.roundIndex : 0, data.roundNonce || data.updatedAt);
+            } catch (e) {}
+          });
+        } else if (syncMode === 'mqtt') {
+          startMqttStudent(code);
+        }
+      }
+
+      function subscribeTeacherStudents(code) {
+        if (unsubscribeTeacher) {
+          unsubscribeTeacher();
+          unsubscribeTeacher = null;
+        }
+
+        if (syncMode === 'rtdb' && rtdb) {
+          const studentsRef = dbRef(rtdb, `pet_word_maze/${code}/students`);
+          unsubscribeTeacher = onValue(studentsRef, (snap) => {
+            const val = snap.val();
+            const list = val ? Object.values(val) : [];
+            currentRoomStudentDocs = list;
+
+            list.forEach(st => {
+              const doneNow = (st.finishedRoundIndex === state.teacherRoundIndex) || st.status === 'all_done';
+              const key = `${st.id}_${state.teacherRoundIndex}`;
+              if (doneNow && !knownFinishedSet.has(key)) {
+                knownFinishedSet.add(key);
+                playStepSound(6);
+              }
+            });
+            renderSmartboardStudents(list);
+          });
+          return;
+        }
+
+        if (syncMode !== 'cloud' || !db || !currentUser) return;
+
+        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'maze_class_students');
+        const q = query(colRef, where('roomCode', '==', code));
+        unsubscribeTeacher = onSnapshot(q, (snapshot) => {
+          const list = [];
+          snapshot.forEach(d => list.push(d.data()));
+          currentRoomStudentDocs = list;
+
+          list.forEach(st => {
+            const doneNow = (st.finishedRoundIndex === state.teacherRoundIndex) || st.status === 'all_done';
+            const key = `${st.id}_${state.teacherRoundIndex}`;
+            if (doneNow && !knownFinishedSet.has(key)) {
+              knownFinishedSet.add(key);
+              playStepSound(6);
+            }
+          });
+          renderSmartboardStudents(list);
+        });
+      }
+
+      /* ---------------------------------------------------------
+         6. QR CODE GENERATOR & AUTO-JOIN
+         --------------------------------------------------------- */
+      function getJoinUrl(code) {
+        if (state.customBaseUrl) {
+          const clean = state.customBaseUrl.split('?')[0].split('#')[0];
+          return `${clean}?join=${encodeURIComponent(code)}`;
+        }
+        try {
+          const href = window.location.href || '';
+          const base = `${window.location.origin}${window.location.pathname}`;
+          if ((href.startsWith('http://') || href.startsWith('https://')) && base.length < 180) {
+            if (elQrPreviewNote) elQrPreviewNote.classList.add('hidden');
+            return `${base}?join=${encodeURIComponent(code)}`;
+          }
+        } catch (e) {}
+        if (elQrPreviewNote) elQrPreviewNote.classList.remove('hidden');
+        return `https://pet-word-maze.app/?join=${encodeURIComponent(code)}`;
+      }
+
+      function renderQrCodes(code, explicitUrl = null) {
+        const joinUrl = explicitUrl || getJoinUrl(code);
+        const setupBox = document.getElementById('setup-qr-preview');
+        const inlineBox = document.getElementById('smartboard-inline-qr');
+        const modalBox = document.getElementById('qr-modal-box');
+        const modalCode = document.getElementById('qr-modal-code');
+
+        if (modalCode) modalCode.textContent = code;
+        if (elQrUrlInput && !explicitUrl) elQrUrlInput.value = joinUrl;
+
+        [
+          { el: setupBox, size: 104 },
+          { el: inlineBox, size: 148 },
+          { el: modalBox, size: 228 }
+        ].forEach(({ el, size }) => {
+          if (!el) return;
+          el.innerHTML = '';
+          if (typeof window.QRCode === 'function') {
+            try {
+              new window.QRCode(el, {
+                text: joinUrl,
+                width: size,
+                height: size,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: window.QRCode.CorrectLevel.L
+              });
+            } catch (e) {
+              el.innerHTML = `<span class="text-xs font-bold text-slate-500 p-2">Code: ${code}</span>`;
+            }
+          } else {
+            el.innerHTML = `<span class="text-xs font-bold text-slate-500 p-2">Loading QR...</span>`;
+            setTimeout(() => {
+              if (typeof window.QRCode === 'function') renderQrCodes(code, explicitUrl);
+            }, 600);
+          }
+        });
+      }
+
+      function checkAutoJoinFromUrl() {
+        let joinCode = '';
+        try {
+          const params = new URLSearchParams(window.location.search);
+          joinCode = params.get('join') || '';
+          if (!joinCode && window.location.hash.includes('join=')) {
+            const hp = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+            joinCode = hp.get('join') || '';
+          }
+        } catch (e) {}
+
+        const cleaned = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (cleaned) {
+          elInputStudentCode.value = cleaned;
+          elInputStudentName.value = generateAutoStudentName();
+          startGame();
+        }
+      }
+
+      /* ---------------------------------------------------------
+         7. STUDENT / SOLO MAZE RENDERING & NAVIGATION
+         --------------------------------------------------------- */
+      function showFeedback(msg, tone = 'info') {
+        elFeedback.textContent = msg;
+        elFeedback.className = 'px-4 py-1 rounded-full font-bold text-xs sm:text-sm shadow-sm border-2 text-center transition-all ' + (
+          tone === 'success' ? 'bg-emerald-100 border-emerald-400 text-emerald-900' :
+          tone === 'error' ? 'bg-rose-100 border-rose-400 text-rose-900' :
+          'bg-white border-amber-300 text-amber-900'
+        );
+      }
+
+      function showIpadWaitOverlay(icon, title, sub, showRetry = false) {
+        elIpadWaitIcon.textContent = icon;
+        elIpadWaitTitle.textContent = title;
+        elIpadWaitSub.textContent = sub;
+        elBtnRetrySync.classList.toggle('hidden', !showRetry);
+        elIpadWaitOverlay.classList.remove('hidden');
+        elIpadWaitOverlay.classList.add('flex');
+      }
+
+      function hideIpadWaitOverlay() {
+        elBtnRetrySync.classList.add('hidden');
+        elIpadWaitOverlay.classList.add('hidden');
+        elIpadWaitOverlay.classList.remove('flex');
+      }
+
+      function renderStars() {
+        elStarBar.innerHTML = '';
+        for (let i = 0; i < TOTAL_ROUNDS; i++) {
+          const span = document.createElement('span');
+          span.className = 'text-base sm:text-lg';
+          if (i < state.currentIndex) span.textContent = '⭐';
+          else if (i === state.currentIndex) span.textContent = '🌟';
+          else {
+            span.textContent = '☆';
+            span.classList.add('text-slate-300');
+          }
+          elStarBar.appendChild(span);
+        }
+        elRoundCounter.textContent = `${Math.min(state.currentIndex + 1, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`;
+      }
+
+      function renderPetCueHtml(round) {
+        if (round.isYesDialogue) {
+          return `<span class="text-lg">${round.pet.emoji}</span><span>${round.pet.name}</span><span class="text-emerald-600 font-extrabold">✓</span>`;
+        }
+        return `
+          <span class="inline-flex items-center gap-0.5 opacity-60 line-through decoration-rose-500 decoration-2">
+            <span>${round.askedPet.emoji}</span>
+            <span class="text-xs sm:text-sm">${round.askedPet.name}</span>
+          </span>
+          <span class="text-rose-500 text-xs">❌</span>
+          <span class="text-slate-400">→</span>
+          <span class="inline-flex items-center gap-1 text-emerald-800">
+            <span class="text-lg">${round.pet.emoji}</span>
+            <span>${round.pet.name}</span>
+          </span>
+        `;
+      }
+
+      function loadRound() {
+        const round = state.rounds[state.currentIndex];
+        if (!round) return;
+
+        state.visitedPath = [{ r: 0, c: 0 }];
+        state.hintCell = null;
+        state.isAnimating = false;
+
+        renderStars();
+
+        if (!state.isWholeClassStudent) {
+          if (round.buildTarget === 'question') {
+            elTypeBadge.className = 'px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm border-2 shadow-sm flex items-center gap-1.5 bg-purple-100 border-purple-400 text-purple-900';
+            elTypeIcon.textContent = '❓';
+            elTypeLabel.textContent = 'Find the QUESTION (?)';
+          } else {
+            elTypeBadge.className = 'px-3 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm border-2 shadow-sm flex items-center gap-1.5 bg-amber-100 border-amber-400 text-amber-900';
+            elTypeIcon.textContent = '💬';
+            elTypeLabel.textContent = 'Find the ANSWER';
+          }
+          elPetHintChip.innerHTML = renderPetCueHtml(round);
+          showFeedback('Listen to the dialogue and guide your pet to END!', 'info');
+
+          setTimeout(() => {
+            if (!state.isAnimating && elStartOverlay.classList.contains('hidden')) {
+              speakDialogue(round.questionText, round.answerText, 0.92, 'student');
+            }
+          }, 300);
+        } else {
+          showFeedback('Read the words on the Smartboard and tap the matching blank squares!', 'info');
+        }
+
+        renderMazeAndTrail();
+      }
+
+      function renderMazeAndTrail() {
+        const round = state.rounds[state.currentIndex];
+        if (!round) return;
+        const { size, grid } = round.maze;
+        const current = state.visitedPath[state.visitedPath.length - 1];
+        const hideWordsOnIpad = state.isWholeClassStudent;
+
+        elSentenceTrail.innerHTML = '';
+        const collectedWords = state.visitedPath
+          .slice(1)
+          .map(pt => grid[pt.r][pt.c])
+          .filter(cell => !cell.isEnd);
+
+        if (collectedWords.length === 0) {
+          const badge = document.createElement('span');
+          badge.className = 'text-xs font-bold text-slate-400';
+          badge.textContent = hideWordsOnIpad
+            ? `Steps: 0 / ${round.targetWords.length}`
+            : 'Tap an adjacent word square to begin...';
+          elSentenceTrail.appendChild(badge);
+        } else if (hideWordsOnIpad) {
+          for (let i = 0; i < round.targetWords.length; i++) {
+            const dot = document.createElement('span');
+            dot.className = i < collectedWords.length
+              ? 'px-2.5 py-0.5 rounded-xl bg-emerald-500 text-white font-extrabold text-xs shadow-sm'
+              : 'px-2.5 py-0.5 rounded-xl bg-white border-2 border-slate-200 text-slate-400 font-bold text-xs';
+            dot.textContent = i < collectedWords.length ? '✓' : (i + 1);
+            elSentenceTrail.appendChild(dot);
+          }
+        } else {
+          collectedWords.forEach(cell => {
+            const chip = document.createElement('span');
+            chip.className = 'px-2.5 py-0.5 rounded-xl bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-sm';
+            chip.textContent = cell.text;
+            elSentenceTrail.appendChild(chip);
+          });
+        }
+
+        elMazeGrid.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+        elMazeGrid.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+        elMazeGrid.innerHTML = '';
+
+        const fontSizeClass = size === 3 ? 'text-lg sm:text-2xl' : (size === 4 ? 'text-base sm:text-xl' : 'text-xs sm:text-base');
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cell = grid[r][c];
+            const isCurrent = (current.r === r && current.c === c);
+            const isVisited = state.visitedPath.some(pt => pt.r === r && pt.c === c);
+            const isAdj = (Math.abs(current.r - r) + Math.abs(current.c - c)) === 1;
+            const isHint = state.hintCell && state.hintCell.r === r && state.hintCell.c === c;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.r = r;
+            btn.dataset.c = c;
+            btn.className = `maze-tile ${fontSizeClass}`;
+
+            if (isCurrent) {
+              btn.classList.add('maze-tile-current');
+            } else if (isVisited) {
+              btn.classList.add('maze-tile-visited');
+            } else if (cell.isEnd) {
+              btn.classList.add('maze-tile-end');
+            } else if (isAdj && state.difficulty === 'easy') {
+              btn.classList.add('maze-tile-neighbor');
+            }
+
+            if (isHint) btn.classList.add('maze-tile-hint');
+
+            if (isCurrent) {
+              btn.innerHTML = `
+                <div class="w-8 h-8 sm:w-11 sm:h-11 animate-pet-bounce pointer-events-none">${round.pet.svg}</div>
+                <span class="text-[10px] sm:text-xs font-extrabold uppercase leading-none mt-0.5">${cell.isStart ? 'START' : (hideWordsOnIpad ? '🐾' : cell.text)}</span>
+              `;
+            } else if (cell.isStart) {
+              btn.innerHTML = `<span class="text-xs sm:text-sm font-extrabold text-emerald-800">START</span>`;
+            } else if (cell.isEnd) {
+              btn.innerHTML = `
+                <span class="text-2xl sm:text-3xl leading-none">${round.family.emoji}</span>
+                <span class="text-[10px] sm:text-xs font-extrabold uppercase mt-0.5">END</span>
+              `;
+            } else if (hideWordsOnIpad) {
+              btn.innerHTML = isVisited
+                ? `<span class="text-lg sm:text-2xl text-emerald-700 font-extrabold">🐾</span>`
+                : `<span class="w-3 h-3 rounded-full bg-slate-200/80"></span>`;
+            } else {
+              btn.textContent = cell.text;
+            }
+
+            btn.addEventListener('click', () => handleCellStep(r, c, btn));
+            elMazeGrid.appendChild(btn);
+          }
+        }
+      }
+
+      function handleCellStep(r, c, btnEl = null) {
+        if (state.isAnimating) return;
+        const round = state.rounds[state.currentIndex];
+        if (!round) return;
+
+        const current = state.visitedPath[state.visitedPath.length - 1];
+        const dist = Math.abs(current.r - r) + Math.abs(current.c - c);
+
+        if (dist !== 1) {
+          if (r === current.r && c === current.c) return;
+          playOopsSound();
+          showFeedback('Move only 1 square Up, Down, Left, or Right!', 'error');
+          return;
+        }
+
+        if (state.visitedPath.length >= 2) {
+          const prev = state.visitedPath[state.visitedPath.length - 2];
+          if (prev.r === r && prev.c === c) {
+            state.visitedPath.pop();
+            state.hintCell = null;
+            playStepSound(1);
+            renderMazeAndTrail();
+            return;
+          }
+        }
+
+        const expectedStepIdx = state.visitedPath.length;
+        const expectedPt = round.maze.path[expectedStepIdx];
+
+        if (expectedPt && expectedPt.r === r && expectedPt.c === c) {
+          state.visitedPath.push({ r, c });
+          state.hintCell = null;
+          playStepSound(expectedStepIdx);
+          renderMazeAndTrail();
+
+          if (expectedStepIdx === round.maze.path.length - 1) {
+            handleMazeComplete(round);
+          }
+        } else {
+          playOopsSound();
+          const tileEl = btnEl || elMazeGrid.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+          if (tileEl) {
+            tileEl.classList.add('maze-tile-wrong', 'animate-wrong');
+            setTimeout(() => tileEl.classList.remove('maze-tile-wrong', 'animate-wrong'), 420);
+          }
+          showFeedback(
+            state.isWholeClassStudent
+              ? 'Oops! Check the Smartboard and try another adjacent square!'
+              : 'Oops! That is not the next word. Listen again!',
+            'error'
+          );
+        }
+      }
+
+      function handleMazeComplete(round) {
+        state.isAnimating = true;
+        state.reunitedList.push({ pet: round.pet, family: round.family });
+        playSuccessFanfare();
+        spawnConfetti();
+        showFeedback(`🎉 Awesome! "${round.targetDisplayText}"`, 'success');
+
+        if (state.isWholeClassStudent) {
+          syncStudentProgress('round_done', round);
+          setTimeout(() => {
+            showIpadWaitOverlay(
+              '✅',
+              'Finished! Sent to Teacher!',
+              `You completed Round ${state.currentIndex + 1}! Waiting for the teacher to start the next round...`
+            );
+          }, 900);
+        } else {
+          setTimeout(() => {
+            state.currentIndex++;
+            if (state.currentIndex >= TOTAL_ROUNDS) {
+              showEndScreen();
+            } else {
+              loadRound();
+            }
+          }, 1800);
+        }
+      }
+
+      function spawnConfetti() {
+        elCelebration.innerHTML = '';
+        const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a855f7'];
+        for (let i = 0; i < 24; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'absolute w-3 h-3 rounded-sm';
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.left = `${10 + Math.random() * 80}%`;
+          piece.style.top = `${Math.random() * 15}%`;
+          piece.style.animation = `confettiFall ${0.9 + Math.random() * 0.7}s ease-in forwards`;
+          elCelebration.appendChild(piece);
+        }
+      }
+
+      function showEndScreen() {
+        renderStars();
+        elReunitedGrid.innerHTML = '';
+        state.reunitedList.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'bg-white border-2 border-emerald-200 rounded-xl p-1.5 flex flex-col items-center';
+          card.innerHTML = `<span class="text-2xl">${item.pet.emoji}</span><span class="text-[11px] font-bold text-emerald-900">${item.pet.label}</span>`;
+          elReunitedGrid.appendChild(card);
+        });
+        elEndOverlay.classList.remove('hidden');
+        elEndOverlay.classList.add('flex');
+      }
+
+      /* ---------------------------------------------------------
+         8. TEACHER SMARTBOARD RENDERING
+         --------------------------------------------------------- */
+      function renderSmartboardRound() {
+        const round = state.teacherRounds[state.teacherRoundIndex];
+        if (!round) return;
+
+        state.sbShowText = false;
+        state.sbShowPath = false;
+        elSbDialogueBox.classList.add('hidden');
+        elBtnSbToggleText.innerHTML = '<span>👀</span><span>Show Text</span>';
+        elBtnSbTogglePath.innerHTML = '<span>🗺️</span><span>Show Path</span>';
+
+        elSbRoundLabel.textContent = `Round ${state.teacherRoundIndex + 1} of ${TOTAL_ROUNDS}`;
+
+        if (round.buildTarget === 'question') {
+          elSbTypeBadge.className = 'px-3.5 py-1.5 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-purple-100 border-purple-400 text-purple-900 flex items-center gap-1.5';
+          elSbTypeIcon.textContent = '❓';
+          elSbTypeLabel.textContent = 'Find the QUESTION (?)';
+        } else {
+          elSbTypeBadge.className = 'px-3.5 py-1.5 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-amber-100 border-amber-400 text-amber-900 flex items-center gap-1.5';
+          elSbTypeIcon.textContent = '💬';
+          elSbTypeLabel.textContent = 'Find the ANSWER';
+        }
+
+        elSbPetCue.innerHTML = renderPetCueHtml(round);
+        elSbDialogueQ.textContent = `Q: ${round.questionText}`;
+        elSbDialogueA.textContent = `A: ${round.answerText}`;
+
+        renderSmartboardMazeGrid();
+        renderSmartboardStudents(currentRoomStudentDocs);
+
+        setTimeout(() => {
+          speakDialogue(round.questionText, round.answerText, 0.92, 'smartboard');
+        }, 300);
+      }
+
+      function renderSmartboardMazeGrid() {
+        const round = state.teacherRounds[state.teacherRoundIndex];
+        if (!round) return;
+        const { size, grid } = round.maze;
+
+        elSbMazeGrid.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+        elSbMazeGrid.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+        elSbMazeGrid.innerHTML = '';
+
+        const fontSizeClass = size === 3 ? 'text-xl sm:text-2xl' : (size === 4 ? 'text-base sm:text-xl' : 'text-sm sm:text-lg');
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const cell = grid[r][c];
+            const tile = document.createElement('div');
+            tile.className = `sb-maze-tile ${fontSizeClass}`;
+
+            if (cell.isStart) {
+              tile.classList.add('sb-tile-start');
+              tile.innerHTML = `
+                <div class="w-8 h-8 sm:w-10 sm:h-10">${round.pet.svg}</div>
+                <span class="text-[10px] sm:text-xs font-extrabold uppercase mt-0.5">START</span>
+              `;
+            } else if (cell.isEnd) {
+              tile.classList.add('sb-tile-end');
+              tile.innerHTML = `
+                <span class="text-2xl sm:text-3xl leading-none">${round.family.emoji}</span>
+                <span class="text-[10px] sm:text-xs font-extrabold uppercase mt-0.5">END</span>
+              `;
+            } else {
+              tile.textContent = cell.text;
+              if (state.sbShowPath && cell.pathIdx > 0) {
+                tile.classList.add('sb-tile-solution');
+              }
+            }
+            elSbMazeGrid.appendChild(tile);
+          }
+        }
+      }
+
+      function renderSmartboardStudents(students) {
+        const total = students.length;
+        const finished = students.filter(s => s.finishedRoundIndex === state.teacherRoundIndex || s.status === 'all_done').length;
+        elSmartboardSummary.textContent = `${finished} / ${total} Finished`;
+
+        if (total === 0) {
+          elSmartboardEmpty.classList.remove('hidden');
+          elSmartboardEmpty.classList.add('flex');
+          elSmartboardGrid.classList.add('hidden');
+          elSmartboardGrid.classList.remove('grid');
+          return;
+        }
+
+        elSmartboardEmpty.classList.add('hidden');
+        elSmartboardEmpty.classList.remove('flex');
+        elSmartboardGrid.classList.remove('hidden');
+        elSmartboardGrid.classList.add('grid');
+        elSmartboardGrid.innerHTML = '';
+
+        const sorted = [...students].sort((a, b) => {
+          const aDone = (a.finishedRoundIndex === state.teacherRoundIndex) ? 1 : 0;
+          const bDone = (b.finishedRoundIndex === state.teacherRoundIndex) ? 1 : 0;
+          if (aDone !== bDone) return bDone - aDone;
+          return (b.updatedAt || 0) - (a.updatedAt || 0);
+        });
+
+        sorted.forEach(st => {
+          const isDone = st.finishedRoundIndex === state.teacherRoundIndex || st.status === 'all_done';
+          const card = document.createElement('div');
+          card.className = isDone
+            ? 'rounded-2xl border-3 border-emerald-400 bg-emerald-50 p-3 flex flex-col justify-between gap-1 shadow-sm animate-pop-in'
+            : 'rounded-2xl border-2 border-slate-200 bg-slate-50 p-3 flex flex-col justify-between gap-1';
+
+          card.innerHTML = `
+            <div class="font-extrabold text-sm sm:text-base text-slate-800 truncate">${st.studentName || 'Student'}</div>
+            <div class="text-xs font-extrabold ${isDone ? 'text-emerald-700' : 'text-amber-600'}">
+              ${isDone ? '✅ FINISHED!' : '⏳ Navigating...'}
+            </div>
+          `;
+          elSmartboardGrid.appendChild(card);
+        });
+      }
+
+      /* ---------------------------------------------------------
+         9. GAME LAUNCHERS
+         --------------------------------------------------------- */
+      async function startGame() {
+        unlockAudio();
+        await syncReadyPromise;
+
+        const enteredCode = elInputStudentCode.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const enteredName = elInputStudentName.value.trim();
+
+        state.roomCode = enteredCode;
+        state.studentName = enteredName || generateAutoStudentName();
+        state.isWholeClassStudent = Boolean(enteredCode);
+        state.currentIndex = 0;
+        state.reunitedList = [];
+        lastAppliedRoundNonce = null;
+
+        elStartOverlay.classList.add('hidden');
+        elEndOverlay.classList.add('hidden');
+        elEndOverlay.classList.remove('flex');
+        elTeacherDashboard.classList.add('hidden');
+        elTeacherDashboard.classList.remove('flex');
+
+        if (state.isWholeClassStudent) {
+          elStudentAudioBar.classList.add('hidden');
+          elClassIpadBanner.classList.remove('hidden');
+          elClassIpadBanner.classList.add('flex');
+          elLiveSyncPill.classList.remove('hidden');
+          elLiveSyncPill.classList.add('flex');
+          elLiveSyncText.textContent = `${state.roomCode} • ${state.studentName}`;
+
+          if (syncMode === 'rtdb' || syncMode === 'cloud' || syncMode === 'mqtt') {
+            showIpadWaitOverlay('📡', 'Joining Class...', `Connecting to Smartboard ${state.roomCode}...`);
+            if (syncMode === 'rtdb' || syncMode === 'cloud') syncStudentProgress('working');
+            subscribeToClassRoom(state.roomCode);
+          } else {
+            hideIpadWaitOverlay();
+            state.rounds = generateRoundsForMode(state.mode);
+            loadRound();
+          }
+        } else {
+          destroyLiveRelay();
+          elStudentAudioBar.classList.remove('hidden');
+          elClassIpadBanner.classList.add('hidden');
+          elClassIpadBanner.classList.remove('flex');
+          elLiveSyncPill.classList.add('hidden');
+          elLiveSyncPill.classList.remove('flex');
+          hideIpadWaitOverlay();
+
+          state.rounds = generateRoundsForMode(state.mode);
+          loadRound();
+        }
+      }
+
+      async function openSmartboardDashboard() {
+        unlockAudio();
+        await syncReadyPromise;
+
+        const code = (elInputTeacherCode.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')) || generateClassCode();
+        state.teacherRoomCode = code;
+        elInputTeacherCode.value = code;
+        elSmartboardCode.textContent = code;
+        elSmartboardEmptyCode.textContent = code;
+
+        state.teacherRounds = generateRoundsForMode(state.teacherMode);
+        state.teacherRoundIndex = 0;
+        currentRoomStudentDocs = [];
+        knownFinishedSet.clear();
+
+        elStartOverlay.classList.add('hidden');
+        elTeacherDashboard.classList.remove('hidden');
+        elTeacherDashboard.classList.add('flex');
+
+        renderQrCodes(code);
+        renderSmartboardRound();
+
+        if (syncMode === 'rtdb' || syncMode === 'cloud') {
+          publishTeacherRound();
+          subscribeTeacherStudents(code);
+        } else if (syncMode === 'mqtt') {
+          startMqttTeacher(code);
+        } else {
+          updateSmartboardSyncBadge('⚠️ Offline', 'error');
+        }
+      }
+
+      /* ---------------------------------------------------------
+         10. EVENT LISTENERS (BUTTONS, SWIPES, ARROW KEYS, QR)
+         --------------------------------------------------------- */
+      elRoleStudentBtn.addEventListener('click', () => {
+        elRoleStudentBtn.className = 'btn-3d rounded-xl py-2.5 px-2 font-extrabold text-sm sm:text-base bg-sky-500 text-white shadow-sm';
+        elRoleTeacherBtn.className = 'btn-3d rounded-xl py-2.5 px-2 font-extrabold text-sm sm:text-base text-slate-600 hover:bg-white/70';
+        elStudentSetupPanel.classList.remove('hidden');
+        elStudentSetupPanel.classList.add('flex');
+        elTeacherSetupPanel.classList.add('hidden');
+        elTeacherSetupPanel.classList.remove('flex');
+        playStepSound(2);
+      });
+
+      elRoleTeacherBtn.addEventListener('click', () => {
+        elRoleTeacherBtn.className = 'btn-3d rounded-xl py-2.5 px-2 font-extrabold text-sm sm:text-base bg-purple-600 text-white shadow-sm';
+        elRoleStudentBtn.className = 'btn-3d rounded-xl py-2.5 px-2 font-extrabold text-sm sm:text-base text-slate-600 hover:bg-white/70';
+        elTeacherSetupPanel.classList.remove('hidden');
+        elTeacherSetupPanel.classList.add('flex');
+        elStudentSetupPanel.classList.add('hidden');
+        elStudentSetupPanel.classList.remove('flex');
+        renderQrCodes(elInputTeacherCode.value.trim().toUpperCase() || state.teacherRoomCode);
+        playStepSound(2);
+      });
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            b.className = 'mode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-sky-50 text-sky-800 border-sky-200';
+          });
+          btn.className = 'mode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-3 bg-sky-500 text-white border-sky-700 shadow-[0_3px_0_#0369a1]';
+          playStepSound(2);
+        });
+      });
+
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.difficulty = btn.dataset.diff;
+          document.querySelectorAll('.diff-btn').forEach(b => {
+            b.className = 'diff-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-emerald-50 text-emerald-800 border-emerald-200';
+          });
+          btn.className = 'diff-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-3 bg-emerald-500 text-white border-emerald-700 shadow-[0_3px_0_#15803d]';
+          playStepSound(2);
+        });
+      });
+
+      document.querySelectorAll('.tmode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.teacherMode = btn.dataset.tmode;
+          document.querySelectorAll('.tmode-btn').forEach(b => {
+            b.className = 'tmode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-2 bg-purple-50 text-purple-900 border-purple-200';
+          });
+          btn.className = 'tmode-btn btn-3d rounded-xl py-2.5 px-2 font-bold text-xs sm:text-sm border-3 bg-purple-600 text-white border-purple-800 shadow-[0_3px_0_#5b21b6]';
+          playStepSound(2);
+        });
+      });
+
+      document.getElementById('btn-gen-code').addEventListener('click', () => {
+        const newCode = generateClassCode();
+        state.teacherRoomCode = newCode;
+        elInputTeacherCode.value = newCode;
+        renderQrCodes(newCode);
+        playStepSound(3);
+      });
+
+      elInputTeacherCode.addEventListener('input', () => {
+        const cleaned = elInputTeacherCode.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (cleaned) {
+          state.teacherRoomCode = cleaned;
+          renderQrCodes(cleaned);
+        }
+      });
+
+      document.getElementById('btn-start-game').addEventListener('click', startGame);
+      document.getElementById('btn-play-again').addEventListener('click', startGame);
+      document.getElementById('btn-open-smartboard').addEventListener('click', openSmartboardDashboard);
+
+      document.getElementById('btn-home').addEventListener('click', () => {
+        stopSpeech();
+        destroyLiveRelay();
+        if (unsubscribeStudentRoom) {
+          unsubscribeStudentRoom();
+          unsubscribeStudentRoom = null;
+        }
+        elStartOverlay.classList.remove('hidden');
+      });
+
+      elBtnRetrySync.addEventListener('click', () => {
+        if (state.roomCode) subscribeToClassRoom(state.roomCode);
+      });
+
+      document.getElementById('btn-mute').addEventListener('click', (e) => {
+        isMuted = !isMuted;
+        e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+        if (isMuted) stopSpeech();
+      });
+
+      document.getElementById('btn-listen').addEventListener('click', () => {
+        unlockAudio();
+        const round = state.rounds[state.currentIndex];
+        if (round) speakDialogue(round.questionText, round.answerText, 0.92, 'student');
+      });
+
+      document.getElementById('btn-slow').addEventListener('click', () => {
+        unlockAudio();
+        const round = state.rounds[state.currentIndex];
+        if (round) speakDialogue(round.questionText, round.answerText, 0.65, 'student');
+      });
+
+      document.getElementById('btn-restart-maze').addEventListener('click', () => {
+        if (state.isAnimating) return;
+        state.visitedPath = [{ r: 0, c: 0 }];
+        state.hintCell = null;
+        playStepSound(1);
+        renderMazeAndTrail();
+      });
+
+      document.getElementById('btn-hint').addEventListener('click', () => {
+        if (state.isAnimating) return;
+        const round = state.rounds[state.currentIndex];
+        if (!round) return;
+        const nextPt = round.maze.path[state.visitedPath.length];
+        if (nextPt) {
+          state.hintCell = nextPt;
+          playStepSound(4);
+          renderMazeAndTrail();
+        }
+      });
+
+      document.getElementById('btn-teacher-back').addEventListener('click', () => {
+        stopSpeech();
+        destroyLiveRelay();
+        if (unsubscribeTeacher) {
+          unsubscribeTeacher();
+          unsubscribeTeacher = null;
+        }
+        elTeacherDashboard.classList.add('hidden');
+        elTeacherDashboard.classList.remove('flex');
+        elStartOverlay.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-sb-listen').addEventListener('click', () => {
+        unlockAudio();
+        const round = state.teacherRounds[state.teacherRoundIndex];
+        if (round) speakDialogue(round.questionText, round.answerText, 0.92, 'smartboard');
+      });
+
+      document.getElementById('btn-sb-slow').addEventListener('click', () => {
+        unlockAudio();
+        const round = state.teacherRounds[state.teacherRoundIndex];
+        if (round) speakDialogue(round.questionText, round.answerText, 0.65, 'smartboard');
+      });
+
+      elBtnSbToggleText.addEventListener('click', () => {
+        state.sbShowText = !state.sbShowText;
+        elSbDialogueBox.classList.toggle('hidden', !state.sbShowText);
+        elBtnSbToggleText.innerHTML = state.sbShowText
+          ? '<span>🙈</span><span>Hide Text</span>'
+          : '<span>👀</span><span>Show Text</span>';
+        playStepSound(2);
+      });
+
+      elBtnSbTogglePath.addEventListener('click', () => {
+        state.sbShowPath = !state.sbShowPath;
+        elBtnSbTogglePath.innerHTML = state.sbShowPath
+          ? '<span>🗺️</span><span>Hide Path</span>'
+          : '<span>🗺️</span><span>Show Path</span>';
+        renderSmartboardMazeGrid();
+        playStepSound(3);
+      });
+
+      document.getElementById('btn-sb-next').addEventListener('click', () => {
+        stopSpeech();
+        state.teacherRoundIndex++;
+        if (state.teacherRoundIndex >= TOTAL_ROUNDS) {
+          state.teacherRounds = generateRoundsForMode(state.teacherMode);
+          state.teacherRoundIndex = 0;
+        }
+        knownFinishedSet.clear();
+        renderSmartboardRound();
+        publishTeacherRound();
+        playStepSound(4);
+      });
+
+      document.getElementById('btn-teacher-clear').addEventListener('click', async () => {
+        playStepSound(1);
+        if (syncMode === 'rtdb' && rtdb) {
+          try {
+            await dbRemove(dbRef(rtdb, `pet_word_maze/${state.teacherRoomCode}/students`));
+          } catch (e) {}
+          return;
+        }
+        if (syncMode !== 'cloud' || !db || !currentUser) {
+          currentRoomStudentDocs = [];
+          knownFinishedSet.clear();
+          renderSmartboardStudents([]);
+          return;
+        }
+        for (const st of currentRoomStudentDocs) {
+          try {
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'maze_class_students', st.id);
+            await deleteDoc(ref);
+          } catch (e) {}
+        }
+      });
+
+      document.getElementById('btn-show-qr').addEventListener('click', () => {
+        renderQrCodes(state.teacherRoomCode);
+        elQrModal.classList.remove('hidden');
+        elQrModal.classList.add('flex');
+        playStepSound(3);
+      });
+
+      document.getElementById('btn-close-qr').addEventListener('click', () => {
+        elQrModal.classList.add('hidden');
+        elQrModal.classList.remove('flex');
+      });
+
+      elQrUrlInput.addEventListener('input', () => {
+        const val = elQrUrlInput.value.trim();
+        if (val) {
+          state.customBaseUrl = val.split('?')[0].split('#')[0];
+          renderQrCodes(state.teacherRoomCode, val);
+        }
+      });
+
+      document.getElementById('btn-copy-qr-link').addEventListener('click', (e) => {
+        elQrUrlInput.select();
+        try {
+          document.execCommand('copy');
+          const btn = e.currentTarget;
+          btn.textContent = '✅ Copied!';
+          setTimeout(() => { btn.textContent = '📋 Copy'; }, 1600);
+        } catch (err) {}
+      });
+
+      let touchStartX = 0;
+      let touchStartY = 0;
+      elMazeGrid.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches[0]) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      elMazeGrid.addEventListener('touchend', (e) => {
+        if (state.isAnimating || !e.changedTouches || !e.changedTouches[0]) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) < 32 && Math.abs(dy) < 32) return;
+
+        const current = state.visitedPath[state.visitedPath.length - 1];
+        if (!current) return;
+        let nr = current.r;
+        let nc = current.c;
+        if (Math.abs(dx) > Math.abs(dy)) nc += dx > 0 ? 1 : -1;
+        else nr += dy > 0 ? 1 : -1;
+
+        const round = state.rounds[state.currentIndex];
+        if (round && nr >= 0 && nr < round.maze.size && nc >= 0 && nc < round.maze.size) {
+          handleCellStep(nr, nc);
+        }
+      }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        if (!elStartOverlay.classList.contains('hidden') || !elTeacherDashboard.classList.contains('hidden')) return;
+        if (state.isAnimating) return;
+        const current = state.visitedPath[state.visitedPath.length - 1];
+        const round = state.rounds[state.currentIndex];
+        if (!current || !round) return;
+
+        let nr = current.r;
+        let nc = current.c;
+        if (e.key === 'ArrowUp') nr--;
+        else if (e.key === 'ArrowDown') nr++;
+        else if (e.key === 'ArrowLeft') nc--;
+        else if (e.key === 'ArrowRight') nc++;
+        else return;
+
+        e.preventDefault();
+        if (nr >= 0 && nr < round.maze.size && nc >= 0 && nc < round.maze.size) {
+          handleCellStep(nr, nc);
+        }
+      });
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+      }
+
+      /* ---------------------------------------------------------
+         11. BOOTSTRAP
+         --------------------------------------------------------- */
+      elInputTeacherCode.value = state.teacherRoomCode;
+      renderQrCodes(state.teacherRoomCode);
+
+      const syncReadyPromise = initLiveSync().then(() => {
+        checkAutoJoinFromUrl();
+      });
+    })();
+  </script>
+</body>
+</html>
